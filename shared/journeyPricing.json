@@ -1,0 +1,12 @@
+{
+  "airRecommendationRoadKm": 150,
+  "groundSpeedKmph": 35,
+  "groundRatePerKm": 100,
+  "groundBaseFee": 1500,
+  "airBaseFee": 25000,
+  "airEstimateRatePerKm": 420,
+  "airEstimateSpeedKmph": 650,
+  "takeoffLandingMinutes": 20,
+  "handoverMinutes": 18,
+  "taxPercent": 5
+}

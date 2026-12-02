@@ -1,0 +1,27 @@
+
+# Dependencies
+node_modules/
+client/node_modules/
+server/node_modules/
+
+# Environment variables
+.env
+.env.*
+!.env.example
+client/.env
+server/.env
+
+# Build files
+dist/
+build/
+
+# Logs
+*.log
+
+# Backup
+mongo-backup/
+
+# Editor
+.vscode/
+.idea/
+.DS_Store
