@@ -328,6 +328,7 @@ export default function EmergencyPage() {
   }
   const openFleetDrawer = (airport = airportPairSelected[0], message = '') => {
     if (!airport) return
+    if (window.innerWidth < 1024) setPanelSnap('peek')
     setFleetDrawerAirport(airport)
     setPreviewAircraftId('')
     setFleetMessage(message)
@@ -400,7 +401,7 @@ export default function EmergencyPage() {
     return () => window.clearTimeout(timer)
   }, [previewing, previewDuration])
 
-  return <main className={`journey-page ${fleetDrawerAirport ? 'fleet-drawer-open' : ''}`}>
+  return <main className={`journey-page snap-${panelSnap} ${fleetDrawerAirport ? 'fleet-drawer-open' : ''} ${bookingOpen ? 'booking-open' : ''}`}>
     <EmergencyMap
       origin={origin}
       destination={destination}

@@ -15,6 +15,9 @@ server/.env
 dist/
 build/
 
+# Local browser testing profile
+client/journey-test-profile/
+
 # Logs
 *.log
 

@@ -20,13 +20,11 @@ function MapViewport({ origin, destination, stages, highlightedLeg, panelSnap, f
 
   useEffect(() => {
     if (routePoints.length > 1) {
-      const mobile = window.innerWidth <= 760
-      const mobileSnap = fleetDrawerOpen ? .58 : ({ peek: .29, half: .57, full: .85 }[panelSnap] || .57)
-      const mobileTopPadding = 170
-      const mobileBottomPadding = Math.min(
-        Math.round(window.innerHeight * mobileSnap),
-        Math.max(80, window.innerHeight - mobileTopPadding - 80),
-      )
+      const mobile = window.innerWidth <= 1023
+      const viewportHeight = Math.round(window.visualViewport?.height || document.documentElement.clientHeight || window.innerHeight)
+      const mobileSnap = fleetDrawerOpen ? .85 : ({ peek: .25, half: .55, full: .9 }[panelSnap] || .55)
+      const mobileBottomPadding = Math.round(viewportHeight * mobileSnap)
+      const mobileTopPadding = Math.min(170, Math.max(0, viewportHeight - mobileBottomPadding - 48))
       map.flyToBounds(L.latLngBounds(routePoints), {
         paddingTopLeft: mobile ? [20, mobileTopPadding] : [440, 95],
         paddingBottomRight: mobile ? [20, mobileBottomPadding] : [fleetDrawerOpen ? 390 : 35, 35],
@@ -39,9 +37,9 @@ function MapViewport({ origin, destination, stages, highlightedLeg, panelSnap, f
   }, [map, originLat, originLng, destination?.lat, destination?.lng, routePoints, panelSnap, fleetDrawerOpen])
   useEffect(() => {
     const firstFrame = window.requestAnimationFrame(() => map.invalidateSize({ pan: false }))
-    const resizeTimer = window.setTimeout(() => map.invalidateSize({ pan: false }), 260)
+    const resizeTimer = window.setTimeout(() => map.invalidateSize({ pan: false }), 280)
     return () => { window.cancelAnimationFrame(firstFrame); window.clearTimeout(resizeTimer) }
-  }, [map, fleetDrawerOpen])
+  }, [map, panelSnap, fleetDrawerOpen])
   return null
 }
 

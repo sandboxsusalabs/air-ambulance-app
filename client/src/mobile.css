@@ -1,0 +1,412 @@
+﻿@media (max-width: 1023px) {
+  .condition-screen, .hospitals-step-screen, .flow-handoff-screen, .journey-page {
+    width: 100%;
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .condition-map, .hospitals-map-panel { z-index: var(--layer-map); }
+  .condition-map .leaflet-marker-pane, .hospitals-results-map .leaflet-marker-pane { z-index: var(--layer-markers); }
+  .condition-card, .flow-stepper-shell, .hospitals-step-header, .hospitals-list-panel { z-index: var(--layer-panels); }
+  .journey-emergency-call { z-index: var(--layer-emergency); top: auto; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); }
+
+  .condition-screen > .flow-stepper-shell {
+    top: calc(8px + env(safe-area-inset-top, 0px));
+    left: 50%;
+    max-width: calc(100vw - 20px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
+    transform: translateX(-50%);
+  }
+  .condition-screen .flow-step-indicator { max-width: 100%; flex-wrap: nowrap; }
+  .condition-card {
+    top: auto;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    max-height: calc(100dvh - 68px - env(safe-area-inset-top, 0px));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 16px max(16px, env(safe-area-inset-right, 0px)) calc(12px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+    border-radius: 20px 20px 0 0;
+    transform: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .condition-card-heading { margin: 10px 0 12px; }
+  .condition-card-heading h1 { font-size: clamp(19px, 5.5vw, 22px); }
+  .condition-card-heading p { width: 100%; max-width: 100%; overflow-wrap: anywhere; font-size: 12px; }
+  .condition-card form, .condition-card-heading, .condition-brand, .condition-card-footer { min-width: 0; max-width: 100%; }
+  .condition-main-input input, .condition-pickup-input-wrap input { font-size: 16px !important; }
+  .condition-pickup-input-wrap input { height: 44px; }
+  .condition-quick-picks { margin: 9px 0 10px; }
+  .condition-quick-picks button { min-height: 44px; font-size: 11px; }
+  .condition-pickup-field { min-height: 58px; }
+  .condition-locate { width: 44px; height: 44px; flex: none; }
+  .condition-submit { position: sticky; bottom: 0; z-index: var(--layer-panels); min-height: 52px; margin-top: 4px; box-shadow: 0 -6px 14px #ffffffd9, 0 5px 12px #2e82a933; }
+  .condition-card-footer { flex-wrap: wrap; padding-bottom: 2px; }
+  .condition-map-credit { right: 7px; bottom: auto; top: calc(35dvh + env(safe-area-inset-top, 0px)); max-width: calc(100vw - 14px); }
+
+  .hospitals-step-screen { display: flex; flex-direction: column; }
+  .hospitals-step-header {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 7px;
+    height: auto;
+    min-height: 0;
+    padding: calc(53px + env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px)) 9px max(12px, env(safe-area-inset-left, 0px));
+  }
+  .hospitals-step-header > .flow-stepper-shell {
+    top: calc(5px + env(safe-area-inset-top, 0px));
+    right: max(12px, env(safe-area-inset-right, 0px));
+    left: max(12px, env(safe-area-inset-left, 0px));
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    transform: none;
+  }
+  .hospitals-step-header .flow-back-button { flex: none; min-width: 70px; height: 44px; justify-content: center; }
+  .hospitals-step-header .flow-step-indicator { min-width: 0; gap: 4px; padding: 4px 7px; }
+  .hospitals-step-header .flow-step { gap: 4px; }
+  .hospitals-step-header .flow-step > span { width: 22px; height: 22px; }
+  .hospitals-step-header .flow-step > b { font-size: 9px; }
+  .hospitals-step-header .flow-step > i { width: 10px; margin: 0; }
+  .hospitals-summary-chip {
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+    min-height: 44px;
+    height: auto;
+    gap: 6px;
+    padding: 4px 6px;
+  }
+  .hospitals-summary-chip > span { flex: none; }
+  .hospitals-summary-chip > b { min-width: 0; max-width: 28%; white-space: normal; overflow-wrap: anywhere; }
+  .hospitals-summary-chip > small { min-width: 0; max-width: none; flex: 1; }
+  .hospitals-summary-chip > button { min-width: 48px; height: 44px; padding: 0 8px; }
+  .hospitals-heading-row {
+    position: static;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .hospitals-heading-row > div { min-width: 0; }
+  .hospitals-heading-row > div > span { font-size: 8px; }
+  .hospitals-heading-row h1 { overflow-wrap: anywhere; font-size: clamp(13px, 3.8vw, 16px); }
+  .hospitals-heading-row > small { flex: none; font-size: 9px; }
+  .hospitals-results-layout {
+    min-width: 0;
+    min-height: 0;
+    flex: 1;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(160px, 35dvh) minmax(0, 1fr);
+    overflow: hidden;
+  }
+  .hospitals-map-panel { grid-row: 1; min-width: 0; min-height: 0; }
+  .hospitals-results-map { position: absolute; inset: 0; height: 100%; width: 100%; }
+  .hospitals-map-caption { z-index: var(--layer-panels); right: 8px; bottom: calc(34px + env(safe-area-inset-bottom, 0px)); left: 8px; width: fit-content; max-width: calc(100% - 16px); flex-wrap: wrap; }
+  .hospitals-list-panel {
+    grid-row: 2;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    padding: 0 max(10px, env(safe-area-inset-right, 0px)) calc(8px + env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-left, 0px));
+    border: 0;
+    border-radius: 17px 17px 0 0;
+    box-shadow: 0 -5px 20px #193d5318;
+  }
+  .hospitals-sort-tabs { width: 100%; flex: none; gap: 6px; overflow-x: auto; padding: 6px 1px 8px; }
+  .hospitals-sort-tabs button { height: 44px; padding: 0 12px; font-size: 10px; }
+  .hospitals-card-list { width: 100%; min-width: 0; min-height: 0; flex: 1; overflow-x: hidden; overflow-y: auto; padding: 0 2px 10px 0; }
+  .best-hospital-card { min-width: 0; padding: 10px; }
+  .best-hospital-card-top { min-width: 0; align-items: flex-start; gap: 8px; }
+  .best-hospital-image-wrap { width: 52px; height: 52px; }
+  .best-hospital-main { min-width: 0; }
+  .best-hospital-title-row { min-width: 0; flex-wrap: wrap; }
+  .best-hospital-title-row h2 { min-width: 0; flex: 1 1 120px; overflow: visible; white-space: normal; overflow-wrap: anywhere; font-size: 12px; }
+  .best-match-badge { min-height: 24px; font-size: 8px; }
+  .best-hospital-rating, .best-hospital-location { min-width: 0; flex-wrap: wrap; overflow-wrap: anywhere; font-size: 10px; line-height: 1.35; }
+  .best-hospital-rating > span:last-child, .best-hospital-location > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+  .best-hospital-cost-row { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .best-hospital-cost-row small { font-size: 8px; }
+  .best-hospital-cost-row b { white-space: normal; overflow-wrap: anywhere; font-size: 11px; }
+  .best-hospital-air { padding: 7px 0 0; border-top: 1px solid #e1e9ec; border-left: 0; }
+  .best-hospital-meta-row { flex-wrap: wrap; gap: 6px 12px; font-size: 10px; line-height: 1.35; }
+  .best-hospital-meta-row > span { min-width: 0; flex-wrap: wrap; overflow-wrap: anywhere; }
+  .best-hospital-bottom { min-width: 0; flex-wrap: wrap; }
+  .best-hospital-address { flex: 1 1 100%; white-space: normal; overflow-wrap: anywhere; font-size: 10px; }
+  .best-hospital-bottom > a { min-height: 44px; padding: 0 10px; font-size: 10px; }
+  .best-hospital-bottom > button { min-width: 0; min-height: 44px; flex: 1 1 auto; justify-content: center; padding: 0 10px; font-size: 10px; }
+  .hospitals-state-card { min-height: 0; }
+  .hospitals-state-card p { font-size: 12px; }
+  .hospitals-state-card > button { min-height: 44px; font-size: 12px; }
+}
+
+@media (max-width: 390px) {
+  .condition-screen .flow-step > b { display: none; }
+  .condition-screen .flow-step > i { width: 9px; margin: 0 1px; }
+  .hospitals-step-header .flow-step > b { display: none; }
+  .hospitals-step-header .flow-step > i { width: 8px; }
+  .hospitals-summary-chip > b { max-width: 24%; }
+  .best-hospital-card-top { gap: 7px; }
+  .best-hospital-chevron { display: none; }
+}
+
+@media (max-width: 1023px) {
+  .journey-page {
+    --journey-sheet-height: 55dvh;
+    width: 100%;
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .journey-page.snap-peek { --journey-sheet-height: 25dvh; }
+  .journey-page.snap-half { --journey-sheet-height: 55dvh; }
+  .journey-page.snap-full { --journey-sheet-height: 90dvh; }
+  .journey-page.booking-open { z-index: calc(var(--layer-modals) + 1); }
+  .journey-leaflet { z-index: var(--layer-map); width: 100%; height: 100%; }
+  .journey-leaflet .leaflet-top.leaflet-right { top: calc(58px + env(safe-area-inset-top, 0px)); }
+  .journey-leaflet .leaflet-control-zoom { margin: 0 10px 0 0 !important; }
+  .journey-page .journey-leaflet.leaflet-touch .leaflet-control-zoom a { width: 44px !important; height: 44px !important; line-height: 44px !important; }
+  .journey-page:not(.fleet-drawer-open):not(.booking-open) .journey-leaflet .leaflet-control-attribution {
+    right: 6px;
+    bottom: calc(var(--journey-sheet-height) + env(safe-area-inset-bottom, 0px) + 6px);
+    max-width: calc(100vw - 16px);
+    white-space: normal;
+  }
+  .journey-page.snap-full .journey-leaflet .leaflet-control-zoom,
+  .journey-page.snap-full .journey-leaflet .leaflet-control-attribution,
+  .journey-page.fleet-drawer-open .journey-leaflet .leaflet-control-zoom,
+  .journey-page.fleet-drawer-open .journey-leaflet .leaflet-control-attribution { display: none; }
+  .journey-leaflet .leaflet-popup { max-width: calc(100vw - 32px); }
+  .journey-leaflet .leaflet-popup-content { max-width: calc(100vw - 72px); overflow-wrap: anywhere; }
+  .journey-topbar { z-index: var(--layer-panels); top: env(safe-area-inset-top, 0px); left: max(8px, env(safe-area-inset-left, 0px)); right: max(8px, env(safe-area-inset-right, 0px)); }
+  .journey-step3-topbar .journey-brand { top: 8px; left: 0; }
+  .journey-emergency-call {
+    position: absolute;
+    z-index: var(--layer-emergency);
+    top: calc(8px + env(safe-area-inset-top, 0px));
+    right: max(8px, env(safe-area-inset-right, 0px));
+    bottom: auto;
+    width: auto;
+    min-width: 78px;
+    min-height: 44px;
+    justify-content: center;
+    gap: 6px;
+    padding: 0 9px;
+    border-radius: 10px;
+  }
+  .journey-emergency-call > span { font-size: 10px; }
+  .journey-emergency-call small { display: none; }
+  .journey-map-legend {
+    z-index: var(--layer-panels);
+    top: calc(116px + env(safe-area-inset-top, 0px));
+    left: 8px;
+    right: 8px;
+    display: flex;
+    min-width: 0;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 5px 9px;
+    padding: 6px 8px;
+  }
+  .journey-map-legend > b, .journey-map-legend > span { font-size: 8px; }
+  .journey-map-legend > span { gap: 4px; }
+
+  .journey-page .journey-details-panel,
+  .journey-page .journey-details-panel.snap-peek,
+  .journey-page .journey-details-panel.snap-half,
+  .journey-page .journey-details-panel.snap-full {
+    position: absolute;
+    z-index: var(--layer-panels);
+    top: auto;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: 100%;
+    height: var(--journey-sheet-height);
+    max-height: 90dvh;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 4px max(12px, env(safe-area-inset-right, 0px)) calc(10px + env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
+    border-right: 0;
+    border-bottom: 0;
+    border-left: 0;
+    border-radius: 18px 18px 0 0;
+    touch-action: pan-y;
+    transition: height .25s ease;
+    -webkit-overflow-scrolling: touch;
+  }
+  .journey-page .journey-details-panel.snap-peek { height: 25dvh; max-height: 25dvh; }
+  .journey-page .journey-details-panel.snap-half { height: 55dvh; max-height: 55dvh; }
+  .journey-page .journey-details-panel.snap-full { height: 90dvh; max-height: 90dvh; }
+  .journey-page .journey-panel-grabber {
+    flex: none;
+    height: 28px;
+    min-height: 28px;
+    display: grid;
+    place-items: center;
+    margin: -2px 0 2px;
+    touch-action: none;
+  }
+  .journey-page .journey-panel-grabber i { width: 42px; height: 5px; border-radius: 8px; background: #cbd8de; }
+  .journey-page .journey-panel-topline { min-width: 0; flex: none; align-items: flex-start; gap: 8px; }
+  .journey-page .journey-selected-hospital { min-width: 0; flex: 1; }
+  .journey-page .journey-panel-topline h1 { max-width: 100%; margin: 3px 0 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; }
+  .journey-page .journey-hospital-summary { min-width: 0; max-width: 100%; flex-wrap: wrap; overflow-wrap: anywhere; font-size: 10px; }
+  .journey-page .journey-recommendation-badge { max-width: 100%; flex-wrap: wrap; overflow-wrap: anywhere; }
+  .journey-page .journey-summary-actions { min-width: 0; grid-template-columns: minmax(0, 1fr); }
+  .journey-page .journey-change-hospital, .journey-page .journey-fleet-button { min-height: 44px; padding: 0 10px; font-size: 10px; }
+  .journey-page .journey-snap-controls { flex: none; flex-wrap: wrap; gap: 5px; margin: 8px 0; }
+  .journey-page .journey-snap-controls button { min-width: 56px; min-height: 44px; height: 44px; font-size: 10px; }
+  .journey-page .journey-ground-only-note { min-width: 0; }
+  .journey-page .journey-ground-only-note span { min-width: 0; overflow-wrap: anywhere; }
+  .journey-page .journey-actions-row { min-width: 0; flex-wrap: wrap; justify-content: flex-start; }
+  .journey-page .journey-preview-button { min-height: 44px; height: 44px; }
+  .journey-page .journey-source-badge { max-width: 100%; overflow-wrap: anywhere; }
+  .journey-page .journey-overview-grid { min-width: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .journey-page .journey-overview-grid > div { min-width: 0; }
+  .journey-page .journey-overview-grid small, .journey-page .journey-overview-grid b { overflow-wrap: anywhere; }
+  .journey-page .journey-aircraft-row { min-width: 0; flex-wrap: wrap; }
+  .journey-page .journey-aircraft-row > div { min-width: 0; flex: 1 1 120px; }
+  .journey-page .journey-aircraft-row > button { min-height: 44px; }
+  .journey-page .journey-split-labels { min-width: 0; flex-wrap: wrap; justify-content: flex-start; gap: 6px 14px; }
+  .journey-page .journey-split-labels > span { min-width: 0; flex-wrap: wrap; overflow-wrap: anywhere; }
+  .journey-page .journey-itinerary-heading { min-width: 0; flex-wrap: wrap; gap: 4px 10px; }
+  .journey-page .journey-leg-card { min-width: 0; align-items: flex-start; gap: 7px; }
+  .journey-page .journey-leg-content { min-width: 0; flex: 1; }
+  .journey-page .journey-leg-content > b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .journey-page .journey-leg-content > small { min-width: 0; max-width: 100%; }
+  .journey-page .journey-leg-cost { max-width: 32%; overflow-wrap: anywhere; white-space: normal; text-align: right; }
+  .journey-page .journey-handover { min-width: 0; flex-wrap: wrap; gap: 5px; }
+  .journey-page .journey-handover > small { min-width: 0; overflow-wrap: anywhere; }
+  .journey-page .journey-cost-card { min-width: 0; }
+  .journey-page .journey-cost-heading { min-width: 0; flex-wrap: wrap; align-items: flex-start; }
+  .journey-page .journey-cost-heading > small { max-width: 100%; overflow-wrap: anywhere; }
+  .journey-page .journey-cost-row { min-width: 0; flex-wrap: wrap; gap: 4px 10px; }
+  .journey-page .journey-cost-row > span { min-width: 0; flex: 1 1 55%; overflow-wrap: anywhere; }
+  .journey-page .journey-cost-row > b { min-width: 0; max-width: 45%; overflow-wrap: anywhere; text-align: right; }
+  .journey-page .journey-grand-total { min-width: 0; flex-wrap: wrap; }
+  .journey-page .journey-panel-footer {
+    position: sticky;
+    z-index: var(--layer-panels);
+    bottom: 0;
+    flex: none;
+    min-width: 0;
+    gap: 8px;
+    margin: 10px -12px calc(-10px - env(safe-area-inset-bottom, 0px));
+    padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px));
+  }
+  .journey-page .journey-panel-footer > div { min-width: 70px; max-width: 38%; }
+  .journey-page .journey-panel-footer b { overflow-wrap: anywhere; }
+  .journey-page .journey-panel-footer span { max-width: 100%; }
+  .journey-page .journey-panel-footer .journey-request-button { min-width: 0; min-height: 48px; flex: 1; max-width: none; gap: 6px; padding: 0 8px; font-size: 10px; }
+  .journey-page .journey-panel-footer .journey-request-button svg { flex: none; }
+  .journey-page .journey-skeleton-panel { height: 55dvh; max-height: 55dvh; }
+  .journey-page.snap-peek .journey-details-panel .journey-snap-controls,
+  .journey-page.snap-peek .journey-details-panel .journey-summary-actions,
+  .journey-page.snap-peek .journey-details-panel .journey-recommendation-badge,
+  .journey-page.snap-peek .journey-details-panel .journey-hospital-summary,
+  .journey-page.snap-peek .journey-details-panel .ground-only-note,
+  .journey-page.snap-peek .journey-details-panel .journey-actions-row,
+  .journey-page.snap-peek .journey-details-panel .journey-aircraft-row,
+  .journey-page.snap-peek .journey-details-panel .journey-mode-split,
+  .journey-page.snap-peek .journey-details-panel .journey-itinerary-heading,
+  .journey-page.snap-peek .journey-details-panel .journey-timeline,
+  .journey-page.snap-peek .journey-details-panel .journey-cost-card,
+  .journey-page.snap-peek .journey-details-panel .journey-panel-footer > div > small,
+  .journey-page.snap-peek .journey-details-panel .journey-panel-footer > div > span,
+  .journey-page.snap-peek .journey-details-panel .journey-footer-change { display: none; }
+  .journey-page.snap-peek .journey-details-panel .journey-panel-topline { min-height: 40px; }
+  .journey-page.snap-peek .journey-details-panel .journey-panel-topline h1 { margin: 0; }
+  .journey-page.snap-peek .journey-details-panel .journey-overview-grid { grid-template-columns: minmax(0, 1fr); margin: 2px 0 5px; }
+  .journey-page.snap-peek .journey-details-panel .journey-overview-grid > div:first-child { display: none; }
+  .journey-page.snap-peek .journey-details-panel .journey-overview-grid > div { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 2px 8px; }
+  .journey-page.snap-peek .journey-details-panel .journey-overview-grid b { font-size: 13px; }
+  .journey-page.fleet-drawer-open .journey-details-panel,
+  .journey-page.booking-open .journey-details-panel { display: none; }
+
+  .journey-fleet-drawer {
+    z-index: calc(var(--layer-panels) + 100);
+    top: auto;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    height: 85dvh;
+    max-height: 85dvh;
+    overflow: hidden;
+    border-right: 0;
+    border-bottom: 0;
+    border-left: 0;
+    border-radius: 18px 18px 0 0;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  .journey-fleet-drawer .journey-fleet-section { min-height: 0; padding: 12px 12px calc(10px + env(safe-area-inset-bottom, 0px)); }
+  .journey-fleet-drawer .journey-fleet-head { min-width: 0; gap: 8px; }
+  .journey-fleet-drawer .journey-fleet-head > div { min-width: 0; }
+  .journey-fleet-close { width: 44px; height: 44px; min-height: 44px; }
+  .journey-fleet-filterbar { grid-template-columns: minmax(0, 1fr) minmax(90px, 115px); min-width: 0; }
+  .journey-fleet-filterbar .journey-fleet-tabs { min-width: 0; flex-wrap: wrap; overflow: visible; }
+  .journey-fleet-filterbar .journey-fleet-tabs button { min-height: 44px; white-space: normal; }
+  .journey-fleet-filterbar > select { min-width: 0; min-height: 44px; height: 44px; font-size: 16px; }
+  .journey-fleet-drawer .journey-fleet-cards { grid-template-columns: minmax(0, 1fr); grid-auto-flow: row; grid-auto-columns: auto; overflow-x: hidden; overflow-y: auto; }
+  .journey-fleet-drawer .journey-fleet-card { min-width: 0; width: 100%; }
+  .journey-fleet-drawer .journey-fleet-card-top { min-width: 0; flex-wrap: wrap; }
+  .journey-fleet-drawer .journey-fleet-card-top > b { min-width: 0; overflow-wrap: anywhere; }
+  .journey-fleet-drawer .journey-fleet-details { max-height: min(44dvh, 420px); overflow-y: auto; overscroll-behavior: contain; }
+  .journey-fleet-drawer .journey-fleet-equipment { flex-wrap: wrap; }
+  .journey-fleet-drawer .journey-fleet-select, .journey-fleet-drawer .journey-fleet-empty button { min-height: 44px; }
+  .journey-page.fleet-drawer-open .journey-leaflet .leaflet-control-attribution { bottom: calc(85dvh + env(safe-area-inset-bottom, 0px) + 6px); }
+
+  .journey-modal-backdrop {
+    z-index: var(--layer-modals);
+    display: block;
+    overflow: hidden;
+    padding: 0;
+  }
+  .journey-booking-modal {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100dvh;
+    max-width: none;
+    max-height: 100dvh;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: calc(58px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) calc(14px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+    border: 0;
+    border-radius: 0;
+    -webkit-overflow-scrolling: touch;
+  }
+  .journey-modal-close { position: fixed; top: calc(8px + env(safe-area-inset-top, 0px)); right: max(12px, env(safe-area-inset-right, 0px)); width: 44px; height: 44px; }
+  .journey-page.booking-open .journey-modal-close { right: auto; left: max(12px, env(safe-area-inset-left, 0px)); }
+  .journey-booking-modal h2 { padding-right: 40px; overflow-wrap: anywhere; }
+  .journey-booking-form { display: flex; flex: 1; flex-direction: column; gap: 12px; min-width: 0; }
+  .journey-booking-form label { min-width: 0; gap: 6px; font-size: 12px; }
+  .journey-booking-form input, .journey-booking-form textarea, .journey-booking-form select { min-width: 0; min-height: 48px; font-size: 16px; }
+  .journey-booking-form textarea { min-height: 76px; }
+  .journey-form-two { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .journey-submit-booking { position: sticky; z-index: var(--layer-panels); bottom: env(safe-area-inset-bottom, 0px); flex: none; min-height: 52px; margin-top: auto; box-shadow: 0 -8px 16px #fffffff0, 0 5px 15px #c8403b38; }
+  .journey-booking-review { min-width: 0; }
+  .journey-booking-review p { overflow-wrap: anywhere; }
+  .journey-status-tracker { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; }
+  .journey-status-tracker span { white-space: normal; overflow-wrap: anywhere; text-align: center; font-size: 8px; }
+  .journey-confirmation-call, .journey-done-button { min-height: 48px; }
+}
+
+@media (max-width: 390px) {
+  .journey-page .journey-panel-footer { gap: 6px; padding-right: 9px; padding-left: 9px; }
+  .journey-page .journey-panel-footer > div { min-width: 64px; }
+  .journey-page .journey-panel-footer .journey-request-button { gap: 4px; padding: 0 6px; font-size: 9px; }
+  .journey-fleet-filterbar { grid-template-columns: minmax(0, 1fr); }
+}
