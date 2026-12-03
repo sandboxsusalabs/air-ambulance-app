@@ -1,4 +1,4 @@
-﻿@media (max-width: 1023px) {
+@media (max-width: 1023px) {
   .condition-screen, .hospitals-step-screen, .flow-handoff-screen, .journey-page {
     width: 100%;
     height: 100dvh;
@@ -7,8 +7,7 @@
   }
 
   .condition-map, .hospitals-map-panel { z-index: var(--layer-map); }
-  .condition-map .leaflet-marker-pane, .hospitals-results-map .leaflet-marker-pane { z-index: var(--layer-markers); }
-  .condition-card, .flow-stepper-shell, .hospitals-step-header, .hospitals-list-panel { z-index: var(--layer-panels); }
+.condition-card, .flow-stepper-shell, .hospitals-step-header, .hospitals-list-panel { z-index: var(--layer-panels); }
   .journey-emergency-call { z-index: var(--layer-emergency); top: auto; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); }
 
   .condition-screen > .flow-stepper-shell {
@@ -157,32 +156,17 @@
 
 @media (max-width: 1023px) {
   .journey-page {
-    --journey-sheet-height: 55dvh;
+    --journey-sheet-height: 57dvh;
     width: 100%;
     height: 100dvh;
     min-height: 0;
     overflow: hidden;
   }
-  .journey-page.snap-peek { --journey-sheet-height: 25dvh; }
-  .journey-page.snap-half { --journey-sheet-height: 55dvh; }
-  .journey-page.snap-full { --journey-sheet-height: 90dvh; }
+  .journey-page.snap-peek { --journey-sheet-height: 29dvh; }
+  .journey-page.snap-half { --journey-sheet-height: 57dvh; }
+  .journey-page.snap-full { --journey-sheet-height: 85dvh; }
   .journey-page.booking-open { z-index: calc(var(--layer-modals) + 1); }
-  .journey-leaflet { z-index: var(--layer-map); width: 100%; height: 100%; }
-  .journey-leaflet .leaflet-top.leaflet-right { top: calc(58px + env(safe-area-inset-top, 0px)); }
-  .journey-leaflet .leaflet-control-zoom { margin: 0 10px 0 0 !important; }
-  .journey-page .journey-leaflet.leaflet-touch .leaflet-control-zoom a { width: 44px !important; height: 44px !important; line-height: 44px !important; }
-  .journey-page:not(.fleet-drawer-open):not(.booking-open) .journey-leaflet .leaflet-control-attribution {
-    right: 6px;
-    bottom: calc(var(--journey-sheet-height) + env(safe-area-inset-bottom, 0px) + 6px);
-    max-width: calc(100vw - 16px);
-    white-space: normal;
-  }
-  .journey-page.snap-full .journey-leaflet .leaflet-control-zoom,
-  .journey-page.snap-full .journey-leaflet .leaflet-control-attribution,
-  .journey-page.fleet-drawer-open .journey-leaflet .leaflet-control-zoom,
-  .journey-page.fleet-drawer-open .journey-leaflet .leaflet-control-attribution { display: none; }
-  .journey-leaflet .leaflet-popup { max-width: calc(100vw - 32px); }
-  .journey-leaflet .leaflet-popup-content { max-width: calc(100vw - 72px); overflow-wrap: anywhere; }
+  .journey-map { z-index: var(--layer-map); width: 100%; height: 100%; }
   .journey-topbar { z-index: var(--layer-panels); top: env(safe-area-inset-top, 0px); left: max(8px, env(safe-area-inset-left, 0px)); right: max(8px, env(safe-area-inset-right, 0px)); }
   .journey-step3-topbar .journey-brand { top: 8px; left: 0; }
   .journey-emergency-call {
@@ -365,9 +349,7 @@
   .journey-fleet-drawer .journey-fleet-details { max-height: min(44dvh, 420px); overflow-y: auto; overscroll-behavior: contain; }
   .journey-fleet-drawer .journey-fleet-equipment { flex-wrap: wrap; }
   .journey-fleet-drawer .journey-fleet-select, .journey-fleet-drawer .journey-fleet-empty button { min-height: 44px; }
-  .journey-page.fleet-drawer-open .journey-leaflet .leaflet-control-attribution { bottom: calc(85dvh + env(safe-area-inset-bottom, 0px) + 6px); }
-
-  .journey-modal-backdrop {
+.journey-modal-backdrop {
     z-index: var(--layer-modals);
     display: block;
     overflow: hidden;

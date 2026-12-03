@@ -8,13 +8,13 @@
 
 *Tech stack (already installed, do not reinstall):*
 
-*- /client: React (Vite, JavaScript, JSX) + Tailwind CSS v4 + react-leaflet + axios + react-router-dom + zustand + lucide-react*
+*- /client: React (Vite, JavaScript, JSX) + Tailwind CSS v4 + MapLibre GL JS + react-map-gl + axios + react-router-dom + zustand + lucide-react*
 
 *- /server: Node.js + Express + Mongoose (CommonJS) + cors + dotenv + axios*
 
 *- Database: MongoDB (URI in server/.env)*
 
-*- Map: Leaflet + OpenStreetMap. Ground routes via OSRM public API. Location search via Nominatim. No paid API keys.*
+*- Map: MapLibre GL JS + OpenFreeMap. Ground routes via OSRM public API. Location search via Nominatim. No map API keys.*
 
 
 

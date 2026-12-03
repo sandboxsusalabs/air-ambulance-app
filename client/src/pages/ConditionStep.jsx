@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Activity, ArrowRight, ChevronDown, Cross, Crosshair, LoaderCircle, MapPin, Search, ShieldCheck } from 'lucide-react'
-import { MapContainer, Marker, TileLayer, useMap } from 'react-leaflet'
-import L from 'leaflet'
+import { Marker, useMap } from 'react-map-gl/maplibre'
+import AppMap from '../components/AppMap'
 import { reverseLocation, searchLocations } from '../services/locationService'
 import { useFlowStore } from '../state/flowStore'
 import FlowStepIndicator from '../components/FlowStepIndicator'
@@ -14,13 +14,11 @@ const conditions = [
   'Neonatal care', 'Spinal injury', 'Critical care',
 ]
 const quickPicks = conditions.slice(0, 8)
-const pickupIcon = L.divIcon({ className: 'condition-marker-host', html: '<span class="condition-pickup-marker"><i></i></span>', iconSize: [38, 38], iconAnchor: [19, 19] })
-
 function FocusMap({ point }) {
-  const map = useMap()
+  const { current: map } = useMap()
   const lat = point?.lat
   const lng = point?.lng
-  useEffect(() => { if (Number.isFinite(lat) && Number.isFinite(lng)) map.flyTo([lat, lng], 12, { duration: 0.7 }) }, [map, lat, lng])
+  useEffect(() => { if (Number.isFinite(lat) && Number.isFinite(lng)) map.flyTo({ center: [lng, lat], zoom: 12, duration: 700 }) }, [map, lat, lng])
   return null
 }
 
@@ -122,11 +120,10 @@ export default function ConditionStep() {
   }
 
   return <main className="condition-screen">
-    <MapContainer center={point ? [point.lat, point.lng] : [22.5937, 78.9629]} zoom={point ? 10 : 5} zoomControl={false} className="condition-map" scrollWheelZoom>
-      <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" attribution="&copy; OpenStreetMap contributors" />
-      {point && <Marker position={[point.lat, point.lng]} icon={pickupIcon} />}
+    <AppMap initialViewState={{ longitude: point?.lng ?? 78.9629, latitude: point?.lat ?? 22.5937, zoom: point ? 10 : 5 }} navigationPosition="top-right" className="condition-map" scrollZoom>
+      {point && <Marker longitude={point.lng} latitude={point.lat} anchor="center"><span className="condition-pickup-marker"><i /></span></Marker>}
       <FocusMap point={point} />
-    </MapContainer>
+    </AppMap>
     <div className="condition-map-wash" />
     <FlowStepIndicator active="condition" />
     <section className="condition-card" aria-labelledby="condition-title">
@@ -152,7 +149,7 @@ export default function ConditionStep() {
         {!locationError && !locating && <p className="condition-location-hint muted"><ShieldCheck size={13} /> {pickupLocation ? 'Pickup location selected' : 'Use your current location or search any address'}</p>}
         <button className="condition-submit" type="submit">Find best hospitals <ArrowRight size={18} /></button>
       </form>
-      <footer className="condition-card-footer"><span><ShieldCheck size={13} /> No payment required</span><i /><span>Demo estimates</span></footer>
+      <footer className="condition-card-footer"><span><ShieldCheck size={13} /> No payment required</span><i /><span>Demo estimates</span><i /><span>Attributions: OpenStreetMap contributors · OpenFreeMap</span></footer>
     </section>
     <div className="condition-map-credit">Map data © OpenStreetMap contributors</div>
   </main>

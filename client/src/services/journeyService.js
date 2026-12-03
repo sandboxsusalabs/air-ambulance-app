@@ -29,7 +29,9 @@ export async function getGroundRoute(origin, destination) {
     params: { overview: 'full', geometries: 'geojson', steps: false },
   })
   const route = data.routes?.[0]
-  if (!route?.geometry?.coordinates?.length) throw new Error('No road route found')
+  if (!route?.geometry?.coordinates?.length
+    || !route.geometry.coordinates.every(([lng, lat]) => Number.isFinite(lng) && Number.isFinite(lat))
+    || !Number.isFinite(route.distance) || !Number.isFinite(route.duration)) throw new Error('No valid road route found')
   return {
     geometry: route.geometry.coordinates.map(([lng, lat]) => [lat, lng]),
     distance: route.distance / 1000,

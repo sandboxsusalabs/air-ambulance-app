@@ -128,6 +128,7 @@ export default function EmergencyPage() {
   const [routeError, setRouteError] = useState('')
   const [selectedLeg, setSelectedLeg] = useState(null)
   const [previewing, setPreviewing] = useState(false)
+  const [previewSpeed, setPreviewSpeed] = useState(1)
   const [panelSnap, setPanelSnap] = useState('half')
   const [bookingOpen, setBookingOpen] = useState(false)
   const [bookingStep, setBookingStep] = useState('form')
@@ -393,13 +394,7 @@ export default function EmergencyPage() {
   }
 
   const groundDistanceShare = journeySummary?.totalDistance ? journeySummary.groundDistance / journeySummary.totalDistance * 100 : 0
-  const previewDuration = Math.max(3200, stages.reduce((sum, stage) => sum + Math.min(stage.geometry?.length || 2, 12) * 220, 0))
-
-  useEffect(() => {
-    if (!previewing) return undefined
-    const timer = window.setTimeout(() => setPreviewing(false), previewDuration)
-    return () => window.clearTimeout(timer)
-  }, [previewing, previewDuration])
+  const finishPreview = useCallback(() => setPreviewing(false), [])
 
   return <main className={`journey-page snap-${panelSnap} ${fleetDrawerAirport ? 'fleet-drawer-open' : ''} ${bookingOpen ? 'booking-open' : ''}`}>
     <EmergencyMap
@@ -412,6 +407,8 @@ export default function EmergencyPage() {
       onSelectHospital={chooseDestination}
       hospitals={hospitals}
       previewing={previewing}
+      previewSpeed={previewSpeed}
+      onPreviewComplete={finishPreview}
       panelSnap={panelSnap}
       fleetAirports={fleetAirports}
       fleetDrawerOpen={Boolean(fleetDrawerAirport)}
@@ -465,7 +462,12 @@ export default function EmergencyPage() {
       </div>
       {journeySummary.mode === 'ground' && <div className="ground-only-note"><Truck size={16} /><span><b>Ground ambulance is the right fit for this trip.</b><small>{journeySummary.sameCity ? 'This trip stays within the same city, so an airport transfer is not needed.' : 'This short transfer is best handled by road, without an airport handover.'}</small></span></div>}
       <div className="journey-actions-row">
-        <button type="button" className="journey-preview-button" onClick={() => setPreviewing((current) => !current)} disabled={!stages.length}><Play size={15} fill="currentColor" />{previewing ? 'Previewing journey…' : 'Preview journey'}</button>
+        <div className="journey-preview-controls">
+          <button type="button" className="journey-preview-button" onClick={() => setPreviewing((current) => !current)} disabled={!stages.length}><Play size={15} fill="currentColor" />{previewing ? 'Previewing journey…' : 'Preview journey'}</button>
+          <div className="journey-preview-speed" role="group" aria-label="Preview speed">
+            {[1, 2].map((speed) => <button key={speed} type="button" aria-pressed={previewSpeed === speed} className={previewSpeed === speed ? 'active' : ''} onClick={() => setPreviewSpeed(speed)}>{speed}x</button>)}
+          </div>
+        </div>
         <span className={`journey-source-badge ${journeySummary.source}`}>{journeySummary.source === 'osrm' ? 'ROAD ROUTES · OSRM' : 'APPROXIMATE ROAD ROUTES'}</span>
       </div>
 

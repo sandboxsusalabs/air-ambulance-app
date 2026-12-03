@@ -6,5 +6,12 @@ import { searchForWorkspaceRoot } from "vite";
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
-  server: { fs: { allow: [searchForWorkspaceRoot(process.cwd()), path.resolve(process.cwd(), "..")] } },
+  server: {
+    fs: {
+      allow: [
+        searchForWorkspaceRoot(process.cwd()),
+        path.resolve(process.cwd(), ".."),
+      ],
+    },
+  },
 });

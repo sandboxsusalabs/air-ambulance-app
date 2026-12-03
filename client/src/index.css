@@ -1,5 +1,4 @@
 @import "tailwindcss";
-@import "leaflet/dist/leaflet.css";
 
 :root {
   font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -19,12 +18,62 @@ a { color: inherit; text-decoration: none; }
 button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px solid #80bce0; outline-offset: 2px; }
 ::selection { background: #cce8ff; color: #173b57; }
 
+.app-map { position: relative; }
+.app-map-shell { position: relative; width: 100%; height: 100%; overflow: hidden; }
+.app-map-shell > .app-map { position: absolute; inset: 0; width: 100%; height: 100%; }
+.app-map-skeleton { position: absolute; z-index: 2; inset: 0; display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(2, 1fr); gap: 3px; padding: 3px; overflow: hidden; pointer-events: none; background: #e8eff0; }
+.app-map-skeleton i { display: block; border-radius: 4px; background: linear-gradient(110deg, #e5ecec 15%, #f0f4f3 35%, #e5ecec 55%); background-size: 220% 100%; animation: map-skeleton-shimmer 1.4s linear infinite; }
+.app-map-skeleton i:nth-child(2) { animation-delay: .15s; }
+.app-map-skeleton i:nth-child(3) { animation-delay: .3s; }
+.app-map-skeleton span { position: absolute; top: 35%; left: 15%; width: 65%; height: 2px; transform: rotate(-16deg); background: #d6e0df; box-shadow: 60px 24px 0 #d6e0df, 130px -16px 0 #d6e0df; }
+.app-map-error { position: absolute; z-index: 3; top: 8px; left: 50%; max-width: calc(100% - 24px); transform: translateX(-50%); padding: 6px 10px; border: 1px solid #e8d9b8; border-radius: 8px; background: #fffaf0ed; color: #876d38; box-shadow: 0 3px 12px #243b4a18; font-size: 11px; white-space: nowrap; pointer-events: none; }
+.app-map .maplibregl-ctrl-attrib { display: block !important; visibility: visible !important; }
+.app-map .maplibregl-popup { max-width: calc(100vw - 32px); }
+.app-map .maplibregl-popup-content { max-width: calc(100vw - 48px); overflow-wrap: anywhere; border-radius: 9px; }
+.app-map .maplibregl-marker { display: grid; min-width: 44px; min-height: 44px; place-items: center; cursor: pointer; }
+.map-marker-touch-target { width: 44px; height: 44px; display: grid; place-items: center; }
+.journey-map .maplibregl-ctrl-top-right { top: 102px; right: 17px; }
+.journey-map .maplibregl-ctrl-group { overflow: hidden; border-radius: 10px; box-shadow: 0 5px 17px #18364d20; }
+.journey-page.fleet-drawer-open .journey-map .maplibregl-ctrl-bottom-right { right: min(450px, calc(100vw - 32px)); }
+.condition-map .maplibregl-ctrl-top-right { top: 16px; right: 16px; }
+.hospitals-results-map .maplibregl-ctrl-top-right { top: 10px; right: 10px; }
+.condition-pickup-marker { width: 36px; height: 36px; display: grid; place-items: center; border: 4px solid #fff; border-radius: 50%; background: #378eb8; box-shadow: 0 3px 14px #184a6850; }
+.condition-pickup-marker i { width: 9px; height: 9px; border-radius: 50%; background: #fff; }
+.pickup-pin { width: 24px; height: 24px; display: grid; place-items: center; border: 3px solid white; border-radius: 50%; background: #378ac2; box-shadow: 0 2px 10px #173d5366; }
+.pickup-pin i { width: 8px; height: 8px; border-radius: 50%; background: white; animation: pickup-pulse 1.8s infinite; }
+.journey-hospital-pin { width: 34px; height: 38px; display: grid; place-items: center; border-radius: 17px 17px 17px 4px; transform: rotate(-45deg); background: #d9685e; color: white; box-shadow: 0 3px 10px #183d5366; }
+.journey-hospital-pin::first-letter { transform: rotate(45deg); }
+.journey-vehicle-pin { min-width: 38px; height: 38px; display: grid; place-items: center; border: 3px solid white; border-radius: 50%; background: #2988c1; color: white; font-size: 17px; box-shadow: 0 3px 12px #183d5366; }
+.journey-vehicle-pin.plane { background: #7954b7; }
+.fleet-map-marker { width: 48px; height: 48px; padding-bottom: 13px; }
+.fleet-map-marker small { position: absolute; top: 37px; color: #516d7c; font-size: 8px; font-weight: 800; white-space: nowrap; }
+.hospital-rank-marker { width: 30px; height: 30px; display: grid; place-items: center; border: 2px solid white; border-radius: 50% 50% 50% 5px; background: #4388a7; color: white; font-size: 10px; font-weight: 800; box-shadow: 0 3px 9px #183d5366; transform: rotate(-45deg); }
+.hospital-rank-marker b { transform: rotate(45deg); }
+.hospital-rank-marker.active { background: #e4784e; box-shadow: 0 0 0 5px #e4784e36, 0 4px 10px #183d5366; }
+.hospital-pickup-dot { width: 16px; height: 16px; display: block; border: 3px solid white; border-radius: 50%; background: #397ec4; box-shadow: 0 2px 8px #183d5366; }
+@keyframes pickup-pulse { 50% { box-shadow: 0 0 0 7px #ffffff58; } }
+@keyframes map-skeleton-shimmer { to { background-position-x: -220%; } }
+
 :root {
   --layer-map: 0;
   --layer-markers: 600;
   --layer-panels: 700;
   --layer-modals: 1000;
   --layer-emergency: 1300;
+}
+
+@media (max-width: 760px) {
+  .journey-map .maplibregl-ctrl-top-right { top: calc(220px + env(safe-area-inset-top, 0px)); right: 10px; }
+  .condition-map .maplibregl-ctrl-top-right { top: auto; right: 10px; bottom: 46px; }
+  .app-map .maplibregl-ctrl-attrib { max-width: calc(100vw - 20px); font-size: 9px; }
+}
+
+@media (max-width: 1023px) {
+  .journey-page .journey-map .maplibregl-ctrl-bottom-right { right: 6px; bottom: calc(var(--journey-sheet-height, 0px) + env(safe-area-inset-bottom, 0px) + 6px); max-width: calc(100vw - 16px); }
+  .journey-page.fleet-drawer-open .journey-map .maplibregl-ctrl-bottom-right { right: 6px; bottom: calc(85dvh + env(safe-area-inset-bottom, 0px) + 6px); }
+  .journey-map .maplibregl-ctrl-top-right { top: auto; right: 10px; bottom: calc(var(--journey-sheet-height, 57dvh) + env(safe-area-inset-bottom, 0px) + 28px); }
+  .journey-page.snap-full .journey-map .maplibregl-ctrl-top-right,
+  .journey-page.fleet-drawer-open .journey-map .maplibregl-ctrl-top-right { display: none; }
 }
 
 @media (max-width: 1023px) {
