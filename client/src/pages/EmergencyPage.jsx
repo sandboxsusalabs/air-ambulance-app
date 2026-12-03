@@ -129,6 +129,7 @@ export default function EmergencyPage() {
   const [selectedLeg, setSelectedLeg] = useState(null)
   const [previewing, setPreviewing] = useState(false)
   const [previewSpeed, setPreviewSpeed] = useState(1)
+  const [legendOpen, setLegendOpen] = useState(false)
   const [panelSnap, setPanelSnap] = useState('half')
   const [bookingOpen, setBookingOpen] = useState(false)
   const [bookingStep, setBookingStep] = useState('form')
@@ -422,7 +423,10 @@ export default function EmergencyPage() {
       </a>
     </header>
 
-    <div className="journey-map-legend"><b>ROUTE KEY</b><span><i className="legend-line ground-blue" /> Ground ambulance</span><span><i className="legend-line flight-purple" /> Air ambulance</span><span><i className="legend-pin pickup" /> Pickup location</span><span><i className="legend-pin hospital" /> Destination hospital</span></div>
+    <div className={`journey-map-legend${legendOpen ? ' open' : ''}`}>
+      <button type="button" className="journey-map-legend-toggle" aria-expanded={legendOpen} onClick={() => setLegendOpen((open) => !open)}>Legend</button>
+      <div className="journey-map-legend-content"><b>ROUTE KEY</b><span><i className="legend-line ground-blue" /> Ground ambulance</span><span><i className="legend-line flight-purple" /> Air ambulance</span><span><i className="legend-pin pickup" /> Pickup location</span><span><i className="legend-pin hospital" /> Destination hospital</span></div>
+    </div>
     <a className="journey-emergency-call" href="tel:108"><PhoneCall size={18} /><span><small>EMERGENCY</small>Call 108</span></a>
 
     {fleetDrawerAirport && <aside className="journey-fleet-drawer" ref={fleetDrawerRef} aria-label="Airport fleet">
@@ -516,7 +520,7 @@ export default function EmergencyPage() {
           <button className="journey-done-button" type="button" onClick={() => { setBookingOpen(false); setBookingResult(null) }}>Back to journey</button>
         </div> : bookingStep === 'review' ? <div className="journey-booking-review"><span className="journey-eyebrow">REVIEW REQUEST</span><h2>Confirm the transfer</h2><p>{patientForm.name}, age {patientForm.age} · {patientForm.phone}</p><p>{destination?.name} · {journeySummary?.mode === 'air' ? `${selectedAircraft?.tailNumber} · ${selectedAircraft?.model}` : 'Ground ambulance'}</p><p>{patientForm.attendants} attendant(s) · {patientForm.emergencyLevel} · {formatMoney(journeySummary?.costs.total)}</p><p>{patientForm.notes || flowCondition || destination?.speciality}</p>{bookingError && <div className="journey-form-error" role="alert">{bookingError}</div>}<button className="journey-submit-booking" type="button" disabled={bookingLoading} onClick={submitBooking}>{bookingLoading ? 'Sending request…' : 'Confirm & request ambulance'}<ArrowRight size={16} /></button><button className="journey-review-back" type="button" onClick={() => setBookingStep('form')}>Back to patient details</button><small className="journey-privacy-note">Fleet, prices and times are demo estimates.</small></div> : <>
           <span className="journey-eyebrow">AIRAMBULANCE EMERGENCY RESPONSE</span><h2>Request an ambulance</h2><p className="journey-modal-summary">{destination?.name} · {journeySummary?.mode === 'air' ? `Air ambulance · ${selectedAircraft?.tailNumber || selectedAircraft?.name || ''} · ${formatMoney(selectedAircraft?.pricePerKm)}/km` : 'Ground ambulance'}</p>
-          <form className="journey-booking-form" onSubmit={(event) => { event.preventDefault(); setBookingError(''); setBookingStep('review') }}>
+          <form className="journey-booking-form" onFocusCapture={(event) => { const field = event.target; if (field.matches('input, textarea, select')) window.setTimeout(() => { if (field.isConnected) field.scrollIntoView({ block: 'center', behavior: 'smooth' }) }, 250) }} onSubmit={(event) => { event.preventDefault(); setBookingError(''); setBookingStep('review') }}>
             <div className="journey-form-two"><label>Patient name<input required maxLength={120} autoComplete="name" value={patientForm.name} onChange={(event) => setPatientForm({ ...patientForm, name: event.target.value })} /></label><label>Age<input required type="number" min="0" max="120" value={patientForm.age} onChange={(event) => setPatientForm({ ...patientForm, age: event.target.value })} /></label></div>
             <label>Phone number<input required type="tel" inputMode="tel" autoComplete="tel" pattern="[+0-9][0-9 ()-]{6,18}" value={patientForm.phone} onChange={(event) => setPatientForm({ ...patientForm, phone: event.target.value })} placeholder="+91 98765 43210" /></label>
             <label>Notes<textarea maxLength={500} value={patientForm.notes} onChange={(event) => setPatientForm({ ...patientForm, notes: event.target.value })} placeholder="Add any details for the care team" /></label>

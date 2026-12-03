@@ -156,15 +156,15 @@
 
 @media (max-width: 1023px) {
   .journey-page {
-    --journey-sheet-height: 57dvh;
+    --journey-sheet-height: 55dvh;
     width: 100%;
     height: 100dvh;
     min-height: 0;
     overflow: hidden;
   }
   .journey-page.snap-peek { --journey-sheet-height: 29dvh; }
-  .journey-page.snap-half { --journey-sheet-height: 57dvh; }
-  .journey-page.snap-full { --journey-sheet-height: 85dvh; }
+  .journey-page.snap-half { --journey-sheet-height: 55dvh; }
+  .journey-page.snap-full { --journey-sheet-height: 90dvh; }
   .journey-page.booking-open { z-index: calc(var(--layer-modals) + 1); }
   .journey-map { z-index: var(--layer-map); width: 100%; height: 100%; }
   .journey-topbar { z-index: var(--layer-panels); top: env(safe-area-inset-top, 0px); left: max(8px, env(safe-area-inset-left, 0px)); right: max(8px, env(safe-area-inset-right, 0px)); }
@@ -391,4 +391,160 @@
   .journey-page .journey-panel-footer > div { min-width: 64px; }
   .journey-page .journey-panel-footer .journey-request-button { gap: 4px; padding: 0 6px; font-size: 9px; }
   .journey-fleet-filterbar { grid-template-columns: minmax(0, 1fr); }
+}
+
+
+/* Step 3 mobile layout refinements: preserve the map behind one active sheet. */
+@media (max-width: 1023px) {
+  .journey-page.snap-peek { --journey-sheet-height: 28dvh; }
+  .journey-page .journey-details-panel.snap-peek { height: 28dvh; max-height: 28dvh; }
+  .journey-page.snap-full .journey-details-panel { height: 90dvh; max-height: 90dvh; }
+  .journey-page .journey-panel-grabber { height: 22px; min-height: 22px; }
+  .journey-page.snap-peek .journey-details-panel .journey-panel-topline { min-height: 30px; }
+  .journey-page.snap-peek .journey-panel-topline h1 { font-size: 14px; }
+  .journey-page.snap-peek .journey-details-panel .journey-overview-grid { margin: 0 0 2px; }
+  .journey-page.snap-peek .journey-overview-grid > div { padding: 0 8px; }
+  .journey-page.snap-peek .journey-panel-footer { margin-top: auto; padding-top: 4px; }
+  .journey-page.snap-peek .journey-details-panel .journey-panel-footer > div > small { display: block; white-space: nowrap; font-size: 7px; }
+  .journey-page.snap-peek .journey-panel-footer .journey-request-button { min-height: 44px; }
+
+  .journey-page .journey-step3-topbar .journey-brand {
+    top: calc(7px + env(safe-area-inset-top, 0px));
+    left: 0;
+    height: 44px;
+    gap: 7px;
+    padding-right: 10px;
+    padding-left: 8px;
+  }
+  .journey-step3-topbar .journey-brand-mark { width: 27px; height: 27px; }
+  .journey-step3-topbar .journey-brand b { font-size: 14px; }
+  .journey-step3-topbar .journey-brand small { font-size: 6px; }
+  .flow-journey-shell .flow-journey-controls {
+    top: calc(58px + env(safe-area-inset-top, 0px));
+    right: max(8px, env(safe-area-inset-right, 0px));
+    left: auto;
+    transform: none;
+  }
+  .journey-page.booking-open .journey-step3-topbar,
+  .journey-page.booking-open ~ .flow-journey-controls { display: none; }
+
+  .journey-map-legend {
+    top: calc(112px + env(safe-area-inset-top, 0px));
+    right: max(10px, env(safe-area-inset-right, 0px));
+    left: auto;
+    display: block;
+    width: auto;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+  .journey-map-legend-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 72px;
+    min-height: 44px;
+    padding: 0 11px;
+    border: 1px solid #e4ebef;
+    border-radius: 9px;
+    background: #ffffffed;
+    color: #5f7989;
+    box-shadow: 0 4px 14px #17364d20;
+    font-size: 10px;
+    font-weight: 750;
+  }
+  .journey-map-legend-content {
+    position: absolute;
+    top: calc(100% + 7px);
+    right: 0;
+    display: none;
+    width: min(235px, calc(100vw - 24px));
+    gap: 8px;
+    padding: 11px 12px;
+    border: 1px solid #e4ebef;
+    border-radius: 10px;
+    background: #fffffff5;
+    box-shadow: 0 7px 22px #17364d24;
+    backdrop-filter: blur(10px);
+  }
+  .journey-map-legend.open .journey-map-legend-content { display: grid; }
+  .journey-map-legend-content > b { color: #8b9aa3; font-size: 8px; letter-spacing: .8px; }
+  .journey-map-legend-content > span { display: flex; align-items: center; gap: 7px; color: #627b8d; font-size: 9px; }
+
+  .journey-page .journey-map .maplibregl-ctrl-bottom-right {
+    right: 6px;
+    bottom: calc(var(--journey-sheet-height, 55dvh) + env(safe-area-inset-bottom, 0px) + 6px);
+    max-width: calc(100vw - 12px);
+  }
+  .journey-page.fleet-drawer-open .journey-map .maplibregl-ctrl-bottom-right {
+    bottom: calc(min(85dvh, 780px) + env(safe-area-inset-bottom, 0px) + 6px);
+  }
+  .journey-page .journey-map .maplibregl-ctrl-attrib { max-width: calc(100vw - 16px); font-size: 9px; }
+  .journey-page .journey-map .maplibregl-ctrl-top-right {
+    top: auto;
+    right: 8px;
+    bottom: calc(var(--journey-sheet-height, 55dvh) + env(safe-area-inset-bottom, 0px) + 36px);
+  }
+  .journey-page.fleet-drawer-open .journey-map .maplibregl-ctrl-top-right {
+    bottom: calc(min(85dvh, 780px) + env(safe-area-inset-bottom, 0px) + 36px);
+  }
+  .journey-page.snap-full .journey-map .maplibregl-ctrl-top-right { display: none; }
+  .journey-page.booking-open .journey-map .maplibregl-ctrl-top-right,
+  .journey-page.booking-open .journey-map .maplibregl-ctrl-bottom-right { visibility: hidden; }
+
+  .journey-page .journey-emergency-call {
+    top: calc(7px + env(safe-area-inset-top, 0px));
+    right: max(8px, env(safe-area-inset-right, 0px));
+    bottom: auto;
+    z-index: var(--layer-emergency);
+    min-width: 74px;
+    min-height: 44px;
+    padding: 0 9px;
+    font-size: 10px;
+  }
+  .journey-page.booking-open .journey-emergency-call { display: none; }
+
+  .journey-page.booking-open .journey-fleet-drawer,
+  .journey-page.booking-open .journey-details-panel { display: none; }
+  .journey-page .journey-fleet-drawer {
+    z-index: calc(var(--layer-panels) + 100);
+    height: min(85dvh, 780px);
+    max-height: 85dvh;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  .journey-fleet-drawer .journey-fleet-section { min-width: 0; }
+  .journey-fleet-drawer .journey-fleet-head h2,
+  .journey-fleet-drawer .journey-fleet-head p { overflow-wrap: anywhere; }
+  .journey-fleet-drawer .journey-fleet-details { min-width: 0; }
+
+  .journey-page.booking-open .journey-modal-backdrop {
+    position: fixed;
+    z-index: var(--layer-modals);
+    inset: 0;
+    width: 100%;
+    height: 100dvh;
+    padding: 0;
+  }
+  .journey-page.booking-open .journey-booking-modal {
+    width: 100%;
+    height: 100dvh;
+    max-width: none;
+    max-height: 100dvh;
+    border-radius: 0;
+  }
+}
+
+@media (max-width: 760px) {
+  .journey-page .journey-step3-topbar .journey-brand { max-width: min(180px, calc(100vw - 150px)); }
+  .journey-step3-topbar .journey-brand b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .journey-step3-topbar .journey-brand > span:last-child { min-width: 0; }
+  .flow-journey-shell .flow-journey-controls .flow-step > b { display: none; }
+  .flow-journey-shell .flow-journey-controls .flow-step > i { width: 8px; margin: 0 1px; }
+  .flow-journey-shell .flow-journey-controls .flow-step-indicator { gap: 3px; padding: 4px 6px; }
+  .flow-journey-shell .flow-journey-controls .flow-step > span { width: 20px; height: 20px; font-size: 9px; }
+  .flow-journey-shell .flow-journey-controls .flow-back-button { min-width: 44px; width: 44px; height: 44px; padding: 0; }
+  .flow-journey-shell .flow-journey-controls .flow-back-button span { display: none; }
 }

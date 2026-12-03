@@ -63,8 +63,10 @@ function MapViewport({
       );
       const snap = fleetDrawerOpen
         ? 0.85
-        : { peek: 0.25, half: 0.55, full: 0.9 }[panelSnap] || 0.55;
-      const bottom = Math.round(height * snap);
+        : { peek: 0.28, half: 0.55, full: 0.9 }[panelSnap] || 0.55;
+      const bottom = fleetDrawerOpen
+        ? Math.min(Math.round(height * snap), 780)
+        : Math.round(height * snap);
       const top = Math.min(170, Math.max(0, height - bottom - 48));
       const coords = routePoints.map(toLngLatSmart).filter(isValidLngLat);
       warnIfOutsideIndia(coords, "journey");
@@ -72,7 +74,7 @@ function MapViewport({
         map,
         coords,
         mobile
-          ? { top, bottom, left: 20, right: 20 }
+          ? { top, bottom, left: 16, right: 16 }
           : {
               top: 95,
               bottom: 35,

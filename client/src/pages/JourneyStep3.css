@@ -11,3 +11,8 @@
 .journey-preview-speed button{height:26px;min-width:29px;padding:0 5px;border:0;border-radius:6px;background:transparent;color:#78909d;font-size:8px;font-weight:750;cursor:pointer}
 .journey-preview-speed button.active{background:#eaf4f8;color:#347d9f}
 @media(max-width:760px){.journey-preview-speed button{height:36px;min-width:36px;font-size:9px}}
+
+.journey-map-legend-toggle{display:none}
+.journey-map-legend-content{display:contents}
+.journey-map-legend-content>b{color:#8b9aa3;font-size:8px;letter-spacing:.8px}
+.journey-map-legend-content>span{display:flex;align-items:center;gap:8px;color:#627b8d;font-size:9px}
