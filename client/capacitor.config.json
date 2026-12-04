@@ -1,0 +1,8 @@
+{
+  "appId": "com.aircare.app",
+  "appName": "AirAmbulance",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  }
+}

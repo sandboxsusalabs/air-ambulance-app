@@ -107,6 +107,7 @@ export default function EmergencyPage() {
   const setFlowPickupLocation = useFlowStore((state) => state.setPickupLocation)
   const setFlowSelectedHospital = useFlowStore((state) => state.setSelectedHospital)
   const setFlowStep = useFlowStore((state) => state.setStep)
+  const setNativeBackHandler = useFlowStore((state) => state.setNativeBackHandler)
   const [origin, setOrigin] = useState(() => pickupLocationFromFlow ? { ...pickupLocationFromFlow, label: pickupLocationFromFlow.label || 'Selected pickup' } : null)
   const [locationStatus, setLocationStatus] = useState(pickupLocationFromFlow ? 'ready' : geolocationAvailable ? 'locating' : 'denied')
   const [hospitals, setHospitals] = useState([])
@@ -341,6 +342,18 @@ export default function EmergencyPage() {
     setPreviewAircraftId('')
     setFleetMessage('')
   }
+
+  useEffect(() => {
+    const handleBack = () => {
+      if (bookingOpen) { setBookingOpen(false); return true }
+      if (fleetDrawerAirport) { closeFleetDrawer(); return true }
+      if (legendOpen) { setLegendOpen(false); return true }
+      if (panelSnap !== 'peek') { setPanelSnap('peek'); return true }
+      return false
+    }
+    setNativeBackHandler(handleBack)
+    return () => setNativeBackHandler(null)
+  }, [bookingOpen, closeFleetDrawer, fleetDrawerAirport, legendOpen, panelSnap, setNativeBackHandler])
 
   const selectLeg = (index) => {
     setSelectedLeg((current) => current === index ? null : index)

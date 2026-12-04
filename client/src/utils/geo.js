@@ -1,8 +1,19 @@
+import { Capacitor } from '@capacitor/core'
+import { Geolocation } from '@capacitor/geolocation'
+
 export function isGeolocationAvailable() {
-  return typeof navigator !== 'undefined' && Boolean(navigator.geolocation)
+  return Capacitor.isNativePlatform() || (typeof navigator !== 'undefined' && Boolean(navigator.geolocation))
 }
 
-export function getCurrentPosition(options = {}) {
+export async function getCurrentPosition(options = {}) {
+  if (Capacitor.isNativePlatform()) {
+    const permission = await Geolocation.requestPermissions()
+    if (permission.location !== 'granted' && permission.coarseLocation !== 'granted') {
+      throw new Error('Location permission was denied.')
+    }
+    return Geolocation.getCurrentPosition(options)
+  }
+
   return new Promise((resolve, reject) => {
     if (!isGeolocationAvailable()) {
       reject(new Error('Location is not available in this browser.'))

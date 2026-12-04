@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">AirAmbulance</string>
+    <string name="title_activity_main">AirAmbulance</string>
+    <string name="package_name">com.aircare.app</string>
+    <string name="custom_url_scheme">com.aircare.app</string>
+</resources>
