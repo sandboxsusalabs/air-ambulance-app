@@ -1,26 +1,15 @@
 const express = require("express");
 const cors = require("cors");
 const mongoose = require("mongoose");
+const http = require('http');
+const { Server } = require('socket.io');
 require("dotenv").config();
+const { allowedOrigins, normalize } = require('./config/corsOrigins');
+const { userFromToken } = require('./middleware/auth');
+const realtime = require('./services/realtimeService');
+const dispatch = require('./services/dispatchService');
 
 const app = express();
-
-const capacitorOrigins = [
-  "https://localhost",
-  "capacitor://localhost",
-  "http://localhost",
-];
-const normalize = (o) => o.trim().replace(/\/+$/, "");
-
-const allowedOrigins = [
-  ...new Set([
-    ...capacitorOrigins,
-    ...(process.env.ALLOWED_ORIGINS || "")
-      .split(",")
-      .map(normalize)
-      .filter(Boolean),
-  ]),
-];
 
 app.use(
   cors({
@@ -49,6 +38,10 @@ app.use("/api/fleet", require("./routes/fleetRoutes"));
 app.use("/api/aircraft", require("./routes/aircraftRoutes"));
 app.use("/api/journey", require("./routes/journeyRoutes"));
 app.use("/api/bookings", require("./routes/bookingRoutes"));
+app.use("/api/auth", require("./routes/authRoutes"));
+app.use('/api/driver', require('./routes/driverRoutes'));
+app.use('/api/operator', require('./routes/operatorRoutes'));
+app.use('/api/duties', require('./routes/dutyRoutes'));
 
 app.use((req, res) => res.status(404).json({ message: "Endpoint not found." }));
 
@@ -71,12 +64,39 @@ app.use((err, req, res, next) => {
 });
 
 const PORT = process.env.PORT || 5000;
+const server = http.createServer(app);
+const io = new Server(server, {
+  cors: { origin: (origin, callback) => {
+    if (!origin || allowedOrigins.includes(normalize(origin))) return callback(null, true);
+    callback(new Error('Origin is not allowed by CORS'));
+  } },
+  transports: ['websocket', 'polling'],
+});
+realtime.setIo(io);
+io.use(async (socket, next) => {
+  try {
+    const bearer = socket.handshake.headers.authorization?.replace(/^Bearer\s+/i, '');
+    const token = socket.handshake.auth?.token || bearer;
+    const user = await userFromToken(token);
+    if (!user) return next(new Error('Authentication required'));
+    socket.data.user = user;
+    next();
+  } catch { next(new Error('Authentication failed')); }
+});
+io.on('connection', (socket) => {
+  socket.join(String(socket.data.user._id));
+  if (socket.data.user.role === 'admin') socket.join('role:admin');
+});
 
 async function startServer() {
+  if (!process.env.JWT_SECRET?.trim()) console.warn('JWT_SECRET is not configured. Authenticated API and Socket.IO sessions cannot be issued or verified. Set JWT_SECRET in the server environment before deployment.');
   try {
     if (process.env.MONGO_URI) {
       await mongoose.connect(process.env.MONGO_URI);
       console.log("MongoDB connected");
+      await dispatch.sweepExpiredOffers();
+      const sweeper = setInterval(() => dispatch.sweepExpiredOffers().catch((error) => console.error('Dispatch sweeper failed:', error.message)), 2000);
+      sweeper.unref();
     } else {
       console.warn(
         "MONGO_URI is not configured. Booking requests will be unavailable.",
@@ -85,9 +105,9 @@ async function startServer() {
   } catch (err) {
     console.error("MongoDB connection error:", err.message);
   }
-  app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
+  server.listen(PORT, () => console.log(`Server running on port ${PORT}`));
 }
 
 if (require.main === module) startServer();
 
-module.exports = { app, startServer };
+module.exports = { app, server, io, startServer };

@@ -1,0 +1,36 @@
+.completion-modal-backdrop{position:fixed;inset:0;z-index:1200;display:grid;place-items:center;overflow:auto;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:#132c3bb8;backdrop-filter:blur(6px)}
+.completion-modal{position:relative;width:min(100%,680px);max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 32px);display:flex;flex-direction:column;overflow:hidden;border:1px solid #e5eee8;border-radius:24px;background:#fff;box-shadow:0 24px 90px #102a3b42;color:#284a5e;outline:0}
+.completion-modal-close{position:absolute;z-index:1;top:14px;right:14px;width:44px;height:44px;display:grid;place-items:center;border:1px solid #e6ece9;border-radius:14px;background:#fff;color:#71858d;cursor:pointer}
+.completion-modal-heading{display:flex;align-items:center;gap:17px;padding:27px 68px 20px 26px;background:linear-gradient(135deg,#f1fbf4,#fbfdfb)}
+.completion-check{width:68px;height:68px;flex:none;display:grid;place-items:center;border-radius:50%;background:#3eb878;color:#fff;box-shadow:0 0 0 8px #dff4e7;animation:completion-pop .48s cubic-bezier(.2,.9,.25,1.25) both}
+.completion-modal-heading h2{margin:2px 0 5px;color:#244d64;font-size:clamp(22px,4vw,30px);letter-spacing:-.8px}
+.completion-modal-heading p{margin:0;color:#6f8b7b;font-size:13px;line-height:1.45}
+.completion-modal-heading .completion-eyebrow{margin-bottom:3px;color:#58a174;font-size:9px;font-weight:900;letter-spacing:1.2px}
+.completion-modal-body{min-height:0;overflow:auto;padding:18px 24px 10px;overscroll-behavior:contain}
+.completion-modal-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:9px;padding:14px 24px max(18px,env(safe-area-inset-bottom));border-top:1px solid #edf1ef;background:#fff}
+.completion-action{min-height:48px;display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:0 17px;border:1px solid #dfe9e4;border-radius:12px;background:#fff;color:#506e7d;font-size:13px;font-weight:800;cursor:pointer}
+.completion-action.primary{border-color:#35a96d;background:#35a96d;color:white;box-shadow:0 5px 14px #35a96d28}
+.completion-action:focus-visible,.completion-modal-close:focus-visible,.completion-star:focus-visible{outline:3px solid #96d8ae;outline-offset:2px}
+.completion-summary-route{display:flex;align-items:center;gap:9px;margin-bottom:15px;padding:12px 14px;border:1px solid #e5efe8;border-radius:13px;background:#f8fcf9;color:#486c5b;font-size:13px;font-weight:750}
+.completion-summary-route span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.completion-summary-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:0 0 15px}
+.completion-summary-metric{min-width:0;padding:11px 12px;border:1px solid #e9efec;border-radius:12px;background:#fbfcfb}
+.completion-summary-metric small,.completion-leg small{display:block;margin-bottom:5px;color:#8a9d95;font-size:9px;font-weight:850;letter-spacing:.65px;text-transform:uppercase}
+.completion-summary-metric b{display:block;overflow-wrap:anywhere;color:#345a6c;font-size:14px}
+.completion-legs{display:grid;gap:8px;margin:0 0 15px}
+.completion-leg{display:grid;grid-template-columns:35px minmax(0,1fr) auto;align-items:center;gap:9px;padding:10px 11px;border:1px solid #e9efec;border-radius:12px;background:#fff}
+.completion-leg-number{width:32px;height:32px;display:grid;place-items:center;border-radius:10px;background:#edf7f0;color:#4a9a6a;font-size:11px;font-weight:900}
+.completion-leg b{display:block;overflow:hidden;color:#3f6171;font-size:12px;text-overflow:ellipsis;white-space:nowrap}
+.completion-leg span{display:block;margin-top:3px;color:#82949b;font-size:10px}
+.completion-leg>strong{color:#466776;font-size:11px;white-space:nowrap}
+.completion-booking-meta{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;color:#83949b;font-size:10px}
+.completion-rating{margin-top:17px;padding:14px;border:1px solid #e8efeb;border-radius:14px;background:#fbfdfb}
+.completion-rating h3{margin:0 0 8px;color:#3b5e6d;font-size:13px}
+.completion-rating-stars{display:flex;gap:5px;margin-bottom:10px}
+.completion-star{width:44px;height:44px;display:grid;place-items:center;border:1px solid #e8eeeb;border-radius:11px;background:white;color:#d2d9d5;cursor:pointer}
+.completion-star.selected{border-color:#f4d68d;background:#fff9e9;color:#e6ad36}
+.completion-rating textarea{width:100%;min-height:76px;resize:vertical;padding:10px 11px;border:1px solid #dfe8e3;border-radius:10px;background:white;color:#345568;font:inherit;font-size:12px}
+.completion-rating-status{margin:7px 0 0;color:#4e9c6b;font-size:11px}
+@keyframes completion-pop{0%{opacity:0;transform:scale(.55) rotate(-20deg)}75%{opacity:1;transform:scale(1.1) rotate(5deg)}100%{transform:scale(1) rotate(0)}}
+@media(max-width:600px){.completion-modal-backdrop{place-items:end center;padding:0 max(0px,env(safe-area-inset-right)) max(0px,env(safe-area-inset-bottom)) max(0px,env(safe-area-inset-left))}.completion-modal{width:100%;max-height:calc(100dvh - env(safe-area-inset-top));border-radius:22px 22px 0 0}.completion-modal-heading{gap:13px;padding:22px 58px 16px 18px}.completion-check{width:54px;height:54px;box-shadow:0 0 0 6px #dff4e7}.completion-check svg{width:29px;height:29px}.completion-modal-heading p{font-size:12px}.completion-modal-body{padding:14px 16px 8px}.completion-modal-actions{display:grid;grid-template-columns:1fr 1fr;padding:12px 16px max(14px,env(safe-area-inset-bottom))}.completion-modal-actions .completion-action:last-child:nth-child(3){grid-column:1/-1}.completion-action{min-height:50px;padding:0 10px;font-size:12px}.completion-summary-route{margin-bottom:10px;padding:10px;font-size:11px}.completion-summary-grid{gap:6px;margin-bottom:10px}.completion-summary-metric{padding:9px 8px}.completion-summary-metric small,.completion-leg small{font-size:8px}.completion-summary-metric b{font-size:12px}.completion-leg{grid-template-columns:32px minmax(0,1fr);gap:7px;padding:9px}.completion-leg>strong{grid-column:2}.completion-rating{margin-top:12px;padding:11px}.completion-star{width:42px;height:42px}}
+@media(prefers-reduced-motion:reduce){.completion-check{animation:none}}

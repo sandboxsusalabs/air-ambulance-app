@@ -1,0 +1,11 @@
+const router = require('express').Router();
+const { auth, requireRole } = require('../middleware/auth');
+const controller = require('../controllers/dispatchController');
+router.use(auth, requireRole('driver'));
+router.post('/online', controller.setDriverOnline);
+router.post('/offline', controller.setDriverOffline);
+router.post('/location', controller.updateDriverLocation);
+router.get('/profile', controller.driverProfile);
+router.get('/duties/pending', controller.pendingDriverDuties);
+router.get('/duties/active', controller.activeDriverDuties);
+module.exports = router;

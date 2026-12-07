@@ -8,6 +8,7 @@ import { getAllHospitals } from '../services/hospitalService'
 import { getAircraft, getFleetOverview, getGroundRoute } from '../services/journeyService'
 import { reverseLocation } from '../services/locationService'
 import api from '../services/api'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { curvedFlightLine, getCurrentPosition, haversineKm, isGeolocationAvailable } from '../utils/geo'
 import { shouldUseAirLeg } from '../utils/journeyMode'
 import { useFlowStore } from '../state/flowStore'
@@ -100,6 +101,8 @@ function costSummary(stages) {
 }
 
 export default function EmergencyPage() {
+  const navigate = useNavigate()
+  const location = useLocation()
   const geolocationAvailable = isGeolocationAvailable()
   const pickupLocationFromFlow = useFlowStore((state) => state.pickupLocation)
   const selectedHospitalFromFlow = useFlowStore((state) => state.selectedHospital)
@@ -141,6 +144,7 @@ export default function EmergencyPage() {
   const [patientForm, setPatientForm] = useState(() => ({ name: '', age: '', phone: '', notes: '', attendants: '1', pickupTime: localDateTimeAfter(30), emergencyLevel: 'critical' }))
   const locationStarted = useRef(false)
   const restoredJourney = useRef(false)
+  const bookingResume = useRef(null)
   const calculationId = useRef(0)
   const panelTouchY = useRef(null)
   const fleetDrawerRef = useRef(null)
@@ -296,11 +300,29 @@ export default function EmergencyPage() {
   }, [])
 
   useEffect(() => {
+    try {
+      const savedIntent = window.sessionStorage.getItem('dispatch_booking_intent')
+      if (!savedIntent) return
+      bookingResume.current = JSON.parse(savedIntent)
+      if (bookingResume.current.patientForm) setPatientForm(bookingResume.current.patientForm)
+      if (bookingResume.current.selectedAircraftId) setSelectedAircraftId(bookingResume.current.selectedAircraftId)
+      setBookingStep(bookingResume.current.bookingStep === 'review' ? 'review' : 'form')
+    } catch { bookingResume.current = null }
+  }, [])
+
+  useEffect(() => {
     if (!restoredJourney.current && !referenceLoading && origin && destination && !journeySummary && !routeLoading) {
       restoredJourney.current = true
       calculate(origin, destination, selectedAircraftId)
     }
   }, [calculate, destination, journeySummary, origin, referenceLoading, routeLoading, selectedAircraftId])
+
+  useEffect(() => {
+    if (!bookingResume.current || referenceLoading || routeLoading || !journeySummary) return
+    setBookingOpen(true)
+    bookingResume.current = null
+    try { window.sessionStorage.removeItem('dispatch_booking_intent') } catch { /* The booking page still resumes in memory. */ }
+  }, [journeySummary, referenceLoading, routeLoading])
 
   const changeAircraft = (event) => {
     const value = event.target.value
@@ -401,7 +423,9 @@ export default function EmergencyPage() {
         setFleetRefreshKey((key) => key + 1)
         getFleetOverview().then(setFleetAirports).catch(() => {})
       }
-      setBookingResult({ id: data.booking?._id || data.booking?.id, reference: data.booking?.reference, status: data.booking?.status || 'requested' })
+      const bookingId = data.booking?._id || data.booking?.id
+      if (bookingId) navigate(`/track/${bookingId}`)
+      else setBookingResult({ id: bookingId, reference: data.booking?.reference, status: data.booking?.status || 'requested' })
     } catch (error) {
       setBookingError(error.userMessage || 'We could not send the request. Please call 108 for emergency assistance.')
     } finally { setBookingLoading(false) }
@@ -434,6 +458,7 @@ export default function EmergencyPage() {
         <span className="journey-brand-mark"><Cross size={19} strokeWidth={3} /></span>
         <span><b>AirAmbulance</b><small>JOURNEY OVERVIEW</small></span>
       </a>
+      <Link className="journey-my-bookings" to="/my-bookings">My bookings</Link>
     </header>
 
     <div className={`journey-map-legend${legendOpen ? ' open' : ''}`}>
@@ -531,7 +556,7 @@ export default function EmergencyPage() {
           <div className="journey-status-tracker">{bookingStatuses.map((status, index) => <div key={status} className={index === 0 ? 'current' : ''}><i>{index === 0 ? <Check size={12} /> : index + 1}</i><span>{status}</span></div>)}</div>
           <a href="tel:108" className="journey-confirmation-call"><PhoneCall size={17} />Emergency: call 108</a>
           <button className="journey-done-button" type="button" onClick={() => { setBookingOpen(false); setBookingResult(null) }}>Back to journey</button>
-        </div> : bookingStep === 'review' ? <div className="journey-booking-review"><span className="journey-eyebrow">REVIEW REQUEST</span><h2>Confirm the transfer</h2><p>{patientForm.name}, age {patientForm.age} · {patientForm.phone}</p><p>{destination?.name} · {journeySummary?.mode === 'air' ? `${selectedAircraft?.tailNumber} · ${selectedAircraft?.model}` : 'Ground ambulance'}</p><p>{patientForm.attendants} attendant(s) · {patientForm.emergencyLevel} · {formatMoney(journeySummary?.costs.total)}</p><p>{patientForm.notes || flowCondition || destination?.speciality}</p>{bookingError && <div className="journey-form-error" role="alert">{bookingError}</div>}<button className="journey-submit-booking" type="button" disabled={bookingLoading} onClick={submitBooking}>{bookingLoading ? 'Sending request…' : 'Confirm & request ambulance'}<ArrowRight size={16} /></button><button className="journey-review-back" type="button" onClick={() => setBookingStep('form')}>Back to patient details</button><small className="journey-privacy-note">Fleet, prices and times are demo estimates.</small></div> : <>
+        </div> : bookingStep === 'review' ? <div className="journey-booking-review"><span className="journey-eyebrow">REVIEW REQUEST</span><h2>Confirm the transfer</h2><p>{patientForm.name}, age {patientForm.age} · {patientForm.phone}</p><p>{destination?.name} · {journeySummary?.mode === 'air' ? `${selectedAircraft?.tailNumber} · ${selectedAircraft?.model}` : 'Ground ambulance'}</p><p>{patientForm.attendants} attendant(s) · {patientForm.emergencyLevel} · {formatMoney(journeySummary?.costs.total)}</p><p>{patientForm.notes || flowCondition || destination?.speciality}</p>{bookingError && <div className="journey-form-error" role="alert">{bookingError}{bookingError.toLowerCase().includes('authentication') && <> <Link to="/login" state={{ role: 'rider', returnTo: location.pathname }} onClick={() => { try { window.sessionStorage.setItem('dispatch_booking_intent', JSON.stringify({ patientForm, selectedAircraftId, bookingStep })) } catch { /* The planner retains its current in-memory state where available. */ } }}>Sign in to request this booking</Link></>}</div>}<button className="journey-submit-booking" type="button" disabled={bookingLoading} onClick={submitBooking}>{bookingLoading ? 'Sending request…' : 'Confirm & request ambulance'}<ArrowRight size={16} /></button><button className="journey-review-back" type="button" onClick={() => setBookingStep('form')}>Back to patient details</button><small className="journey-privacy-note">Fleet, prices and times are demo estimates.</small></div> : <>
           <span className="journey-eyebrow">AIRAMBULANCE EMERGENCY RESPONSE</span><h2>Request an ambulance</h2><p className="journey-modal-summary">{destination?.name} · {journeySummary?.mode === 'air' ? `Air ambulance · ${selectedAircraft?.tailNumber || selectedAircraft?.name || ''} · ${formatMoney(selectedAircraft?.pricePerKm)}/km` : 'Ground ambulance'}</p>
           <form className="journey-booking-form" onFocusCapture={(event) => { const field = event.target; if (field.matches('input, textarea, select')) window.setTimeout(() => { if (field.isConnected) field.scrollIntoView({ block: 'center', behavior: 'smooth' }) }, 250) }} onSubmit={(event) => { event.preventDefault(); setBookingError(''); setBookingStep('review') }}>
             <div className="journey-form-two"><label>Patient name<input required maxLength={120} autoComplete="name" value={patientForm.name} onChange={(event) => setPatientForm({ ...patientForm, name: event.target.value })} /></label><label>Age<input required type="number" min="0" max="120" value={patientForm.age} onChange={(event) => setPatientForm({ ...patientForm, age: event.target.value })} /></label></div>

@@ -5,6 +5,9 @@ const Hospital = require('../models/Hospital');
 const Airport = require('../models/Airport');
 const Aircraft = require('../models/Aircraft');
 const Fleet = require('../models/Fleet');
+const User = require('../models/User');
+const Driver = require('../models/Driver');
+const AirOperator = require('../models/AirOperator');
 
 const cityData = [
   { city: 'Delhi', state: 'Delhi', lat: 28.6139, lng: 77.209, names: ['All India Institute of Medical Sciences', 'Indraprastha Apollo Hospital', 'Max Super Speciality Hospital, Saket'], areas: ['Ansari Nagar', 'Jasola', 'Saket'] },
@@ -119,7 +122,63 @@ async function seed() {
       ...(unsetRoute ? { $unset: { currentRoute: 1, eta: 1 } } : {}),
     }, { upsert: true, runValidators: true });
   }
-  console.log(`Seed complete: ${hospitals.length} hospitals, ${airports.length} airports, ${aircraft.length} aircraft types, ${fleetRows.length} physical aircraft.`);
+  const airportByCity = new Map(seededAirports.map((airport) => [airport.city, airport]));
+  const demoAccounts = [
+    { name: 'Demo Rider', phone: '9000000001', role: 'rider' },
+    { name: 'Demo Driver', phone: '9000000002', role: 'driver' },
+    { name: 'Demo Operator', phone: '9000000003', role: 'operator' },
+    { name: 'Demo Admin', phone: '9000000004', role: 'admin' },
+  ];
+  const savedDemoUsers = {};
+  for (const account of demoAccounts) savedDemoUsers[account.role] = await User.findOneAndUpdate({ phone: account.phone }, { $set: { name: account.name, role: account.role } }, { upsert: true, new: true, runValidators: true });
+
+  const companyNames = ['AeroMed India', 'SkyCare Aviation', 'LifeFlight Services', 'MedWings India', 'CriticalAir Network', 'Airlift Medical', 'RescueJet India', 'CareFlight India'];
+  const operatorCities = ['Delhi', 'Mumbai', 'Chennai', 'Bangalore', 'Hyderabad', 'Kolkata', 'Pune', 'Ahmedabad'];
+  const savedOperators = [];
+  for (let index = 0; index < companyNames.length; index += 1) {
+    const city = operatorCities[index];
+    const baseAirport = airportByCity.get(city);
+    const user = index === 0 ? savedDemoUsers.operator : await User.findOneAndUpdate({ phone: `9000001${String(index).padStart(3, '0')}` }, { $set: { name: `${companyNames[index]} Dispatcher`, role: 'operator' } }, { upsert: true, new: true, runValidators: true });
+    const operator = await AirOperator.findOneAndUpdate({ companyName: companyNames[index] }, { $set: { city, contactPhone: user.phone, baseAirports: baseAirport ? [baseAirport._id] : [], users: [user._id] } }, { upsert: true, new: true, runValidators: true });
+    savedOperators.push(operator);
+    const linkedFleet = await Fleet.find({ baseAirport: baseAirport?._id }).sort({ tailNumber: 1 }).limit(3);
+    const pilots = [0, 1, 2].map((pilotIndex) => ({ name: [`${['A. Sharma', 'R. Nair', 'M. Singh', 'P. Iyer'][(index + pilotIndex) % 4]}`, `Captain ${['Kapoor', 'Menon', 'Rao'][(index + pilotIndex) % 3]}`][pilotIndex % 2], licenseNo: `ATPL-${String(index + 1).padStart(2, '0')}-${pilotIndex + 1}`, status: 'available' }));
+    for (const aircraftItem of linkedFleet) await Fleet.updateOne({ _id: aircraftItem._id }, { $set: { operator: operator._id, pilots } });
+  }
+  for (let airportIndex = 0; airportIndex < seededAirports.length; airportIndex += 1) {
+    const airport = seededAirports.find((item) => item.code === airports[airportIndex].code);
+    if (!airport) continue;
+    const fleetAtAirport = await Fleet.find({ baseAirport: airport._id }).sort({ tailNumber: 1 }).limit(6);
+    const ownerIndexes = [airportIndex % savedOperators.length, (airportIndex + 1) % savedOperators.length];
+    for (let ownerPosition = 0; ownerPosition < ownerIndexes.length; ownerPosition += 1) {
+      const operatorIndex = ownerIndexes[ownerPosition];
+      const operator = savedOperators[operatorIndex];
+      const rows = fleetAtAirport.slice(ownerPosition * 3, ownerPosition * 3 + 3);
+      const pilots = [0, 1, 2].map((pilotIndex) => ({ name: ['A. Sharma', 'R. Nair', 'M. Singh', 'P. Iyer'][(operatorIndex + pilotIndex) % 4], licenseNo: `ATPL-${String(operatorIndex + 1).padStart(2, '0')}-${airport.code}-${pilotIndex + 1}`, status: 'available' }));
+      for (const aircraftItem of rows) await Fleet.updateOne({ _id: aircraftItem._id }, { $set: { operator: operator._id, pilots } });
+      await AirOperator.updateOne({ _id: operator._id }, { $addToSet: { baseAirports: airport._id } });
+    }
+  }
+
+  const driverCities = [...new Set([...seededAirports.map((airport) => airport.city), ...cityData.map((item) => item.city)])];
+  const seededDriverAccounts = [];
+  for (let index = 0; index < 40; index += 1) {
+    const city = driverCities[index % driverCities.length];
+    const anchor = cityData.find((item) => item.city === city) || { lat: airportByCity.get(city)?.lat || 20.5937, lng: airportByCity.get(city)?.lng || 78.9629 };
+    const phone = `900001${String(index + 1).padStart(4, '0')}`;
+    const user = await User.findOneAndUpdate({ phone }, { $set: { name: `Ambulance Driver ${String(index + 1).padStart(2, '0')}`, role: 'driver' } }, { upsert: true, new: true, runValidators: true });
+    seededDriverAccounts.push({ phone: user.phone, city });
+    await Driver.findOneAndUpdate({ user: user._id }, { $set: { user: user._id, vehicleType: index % 4 === 0 ? 'ALS' : 'BLS', vehicleNumber: `KA-AMB-${String(index + 1).padStart(4, '0')}`, licenseNo: `DL-AMB-${String(index + 1).padStart(5, '0')}`, city, location: { lat: anchor.lat + ((index % 5) - 2) * 0.012, lng: anchor.lng + ((index % 7) - 3) * 0.011, updatedAt: new Date() }, isOnline: true, isAvailable: true, rating: [4.6, 4.8, 4.9, 4.7][index % 4], stats: { accepted: index % 13, declined: index % 3, missed: 0, completed: index % 9 }, strikes: 0, missesInRow: 0 } }, { upsert: true, runValidators: true });
+  }
+  const demoDriverCity = driverCities[0];
+  seededDriverAccounts.push({ phone: savedDemoUsers.driver.phone, city: demoDriverCity });
+  const demoDriverAnchor = cityData.find((item) => item.city === demoDriverCity) || { lat: 20.5937, lng: 78.9629 };
+  await Driver.findOneAndUpdate({ user: savedDemoUsers.driver._id }, { $set: { user: savedDemoUsers.driver._id, vehicleType: 'BLS', vehicleNumber: 'KA-AMB-DEMO', licenseNo: 'DL-AMB-DEMO', city: demoDriverCity, location: { lat: demoDriverAnchor.lat, lng: demoDriverAnchor.lng, updatedAt: new Date() }, isOnline: false, isAvailable: true, rating: 4.9, stats: { accepted: 0, declined: 0, missed: 0, completed: 0 }, strikes: 0, missesInRow: 0 } }, { upsert: true, runValidators: true });
+  console.log(`Seed complete: ${hospitals.length} hospitals, ${airports.length} airports, ${aircraft.length} aircraft types, ${fleetRows.length} physical aircraft, 40 drivers, ${savedOperators.length} operators.`);
+  console.log('Demo accounts (OTP 123456):');
+  for (const account of demoAccounts) console.log(`  ${account.role}: ${account.phone}`);
+  console.log('Seeded driver logins (OTP 123456):');
+  for (const account of seededDriverAccounts) console.log(`  ${account.phone} | ${account.city}`);
 }
 
 seed().catch((error) => { console.error(`Seed failed: ${error.message}`); process.exitCode = 1; }).finally(async () => { if (mongoose.connection.readyState !== 0) await mongoose.disconnect(); });

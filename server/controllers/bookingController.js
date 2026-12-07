@@ -3,6 +3,10 @@ const Booking = require('../models/Booking');
 const { calculateJourney, calculateJourneyToCoordinates } = require('../services/journeyService');
 const pricing = require('../../shared/journeyPricing.json');
 const Fleet = require('../models/Fleet');
+const Duty = require('../models/Duty');
+const Airport = require('../models/Airport');
+const Driver = require('../models/Driver');
+const AirOperator = require('../models/AirOperator');
 
 exports.createBooking = async (req, res) => {
   const body = req.body || {};
@@ -52,7 +56,6 @@ exports.createBooking = async (req, res) => {
       || !Number.isFinite(Number(body.durationMinutes)) || Number(body.durationMinutes) < 0) {
       return res.status(400).json({ message: 'Ground ambulance mode requires valid distanceKm and durationMinutes.' });
     }
-    const Hospital = require('../models/Hospital');
     if (hasHospitalId) {
       const Hospital = require('../models/Hospital');
       hospital = await Hospital.findById(body.hospitalId);
@@ -66,6 +69,7 @@ exports.createBooking = async (req, res) => {
     journeyStages = [{ type: 'ground-transfer', origin: 'Patient location', destination: hospital.name, distance, time: Number(body.durationMinutes), cost: totalCost }];
   }
   const booking = await Booking.create({
+    rider: req.user?._id,
     patient: { name: name.trim(), age: age === undefined || age === '' ? undefined : Number(age), gender: typeof gender === 'string' ? gender.trim().slice(0, 40) : '', phone: phone.trim(), condition: condition.trim(), attendants, pickupTime, emergencyLevel, lat, lng },
     mode,
     hospital: hasHospitalId ? hospital._id : undefined,
@@ -79,6 +83,7 @@ exports.createBooking = async (req, res) => {
     },
     aircraft: fleetAircraft ? undefined : aircraft?._id,
     fleetId: fleetAircraft?._id,
+    originalFleetId: fleetAircraft?._id,
     tailNumber: fleetAircraft?.tailNumber,
     journeyStages,
     totalCost,
@@ -89,6 +94,46 @@ exports.createBooking = async (req, res) => {
       await Booking.findByIdAndDelete(booking._id);
       return res.status(409).json({ message: 'This aircraft was just booked. Please select another available aircraft.' });
     }
+  }
+  const patientInfo = { name: name.trim(), age: age === undefined || age === '' ? undefined : Number(age), condition: condition.trim(), emergencyLevel, attendants };
+  const airportPoint = async (stageName) => {
+    const code = stageName.match(/\(([A-Z]{3})\)/)?.[1];
+    const airport = code ? await Airport.findOne({ code }).lean() : null;
+    return airport ? { name: `${airport.name} (${airport.code})`, lat: airport.lat, lng: airport.lng } : { name: stageName, lat: hospital.lat, lng: hospital.lng };
+  };
+  let dutyRows;
+  if (mode === 'air') {
+    const firstAirport = await airportPoint(journeyStages[0].destination);
+    const lastAirport = await airportPoint(journeyStages[2].origin);
+    dutyRows = [
+      { legIndex: 1, type: 'ground', pickup: { name: 'Patient location', lat, lng }, drop: firstAirport, stage: journeyStages[0] },
+      { legIndex: 2, type: 'air', pickup: firstAirport, drop: lastAirport, stage: journeyStages[1] },
+      { legIndex: 3, type: 'ground', pickup: lastAirport, drop: { name: hospital.name, lat: hospital.lat, lng: hospital.lng }, stage: journeyStages[2] },
+    ];
+  } else {
+    dutyRows = [{ legIndex: 1, type: 'ground', pickup: { name: 'Patient location', lat, lng }, drop: { name: hospital.name, lat: hospital.lat, lng: hospital.lng }, stage: journeyStages[0] }];
+  }
+  let createdDuties = [];
+  try {
+    createdDuties = await Duty.create(dutyRows.map(({ legIndex, type, pickup, drop, stage }) => ({
+      booking: booking._id, legIndex, type, pickup, drop, distanceKm: stage.distance, durationMin: stage.time, fare: stage.cost,
+      patientInfo, status: 'pending',
+      ...(type === 'air' && fleetAircraft ? { aircraft: fleetAircraft._id, ...(fleetAircraft.pilots?.[0] ? { pilot: fleetAircraft.pilots[0] } : fleetAircraft.pilotName ? { pilot: { name: fleetAircraft.pilotName, licenseNo: '' } } : {}) } : {}),
+      timeline: [{ status: 'pending', at: new Date(), by: req.user._id }],
+    })));
+    booking.duties = createdDuties.map((duty) => duty._id);
+    booking.overallStatus = 'searching';
+    await booking.save();
+  } catch (error) {
+    await Duty.deleteMany({ booking: booking._id });
+    await Booking.findByIdAndDelete(booking._id);
+    if (fleetAircraft) await Fleet.updateOne({ _id: fleetAircraft._id, status: 'on_mission' }, { $set: { status: 'available' } });
+    throw error;
+  }
+  try {
+    await require('../services/dispatchService').dispatchInitial(booking._id);
+  } catch (error) {
+    console.error('Initial dispatch failed:', error.message);
   }
   const saved = await Booking.findById(booking._id).populate('hospital').populate('aircraft').populate('fleetId');
   res.status(201).json({ message: 'Booking created.', booking: saved });
@@ -118,4 +163,47 @@ exports.listBookings = async (req, res) => {
     Booking.countDocuments(filter),
   ]);
   res.json({ bookings, pagination: { page, limit, total, pages: Math.ceil(total / limit) } });
+};
+
+exports.listMyBookings = async (req, res) => {
+  const bookings = await Booking.find({ rider: req.user._id }).select('reference overallStatus status mode totalCost createdAt hospital hospitalSnapshot').sort({ createdAt: -1 }).limit(100).populate('hospital', 'name city').lean();
+  res.json({ bookings });
+};
+
+exports.getTrackingBooking = async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ message: 'Invalid booking id.' });
+  const booking = await Booking.findOne({ _id: req.params.id, rider: req.user._id }).populate('hospital', 'name city phone').populate('fleetId', 'tailNumber model aircraftType').lean();
+  if (!booking) return res.status(404).json({ message: 'Booking not found.' });
+  const duties = await Duty.find({ booking: booking._id }).sort({ legIndex: 1 }).lean();
+  const enrichedDuties = await Promise.all(duties.map(async (duty) => {
+    if (duty.assignedTo?.kind === 'driver') {
+      const driver = await Driver.findById(duty.assignedTo.ref).select('user vehicleType vehicleNumber rating location city').populate('user', 'name phone').lean();
+      return { ...duty, driver: driver ? { name: driver.user?.name || 'Assigned driver', phone: driver.user?.phone || '', vehicleType: driver.vehicleType, vehicleNumber: driver.vehicleNumber, rating: driver.rating, location: driver.location, city: driver.city } : null };
+    }
+    if (duty.type === 'air' && duty.assignedTo?.kind === 'operator') {
+      const [operator, aircraft] = await Promise.all([
+        AirOperator.findById(duty.assignedTo.ref).select('companyName contactPhone').lean(),
+        duty.aircraft ? Fleet.findById(duty.aircraft).select('tailNumber model aircraftType').lean() : null,
+      ]);
+      return { ...duty, operator, aircraft };
+    }
+    if (duty.type === 'air' && duty.aircraft) return { ...duty, aircraft: await Fleet.findById(duty.aircraft).select('tailNumber model aircraftType').lean() };
+    return duty;
+  }));
+  res.json({ booking, duties: enrichedDuties });
+};
+
+exports.submitRating = async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ message: 'Invalid booking id.' });
+  const stars = req.body?.stars === undefined || req.body?.stars === null || req.body?.stars === '' ? undefined : Number(req.body.stars);
+  const comment = typeof req.body?.comment === 'string' ? req.body.comment.trim() : '';
+  if ((stars !== undefined && (!Number.isInteger(stars) || stars < 1 || stars > 5)) || comment.length > 1000 || (stars === undefined && !comment)) {
+    return res.status(400).json({ message: 'Choose 1 to 5 stars or add a comment (up to 1000 characters).' });
+  }
+  const booking = await Booking.findOne({ _id: req.params.id, rider: req.user._id });
+  if (!booking) return res.status(404).json({ message: 'Booking not found.' });
+  if (booking.overallStatus !== 'completed') return res.status(409).json({ message: 'You can rate a journey after all duties are complete.' });
+  booking.rating = { stars, comment, submittedAt: new Date() };
+  await booking.save();
+  res.json({ rating: booking.rating });
 };

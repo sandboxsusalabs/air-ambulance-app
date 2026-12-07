@@ -19,6 +19,8 @@ const fleetSchema = new mongoose.Schema({
   staff: { doctors: { type: Number, default: 0 }, paramedics: { type: Number, default: 0 }, nurses: { type: Number, default: 0 } },
   facilities: { type: [String], default: [] },
   pilotName: { type: String, default: '' },
+  operator: { type: mongoose.Schema.Types.ObjectId, ref: 'AirOperator', index: true },
+  pilots: [{ name: { type: String, required: true }, licenseNo: { type: String, required: true }, status: { type: String, enum: ['available', 'on_duty', 'off_duty'], default: 'available' } }],
   lastServiced: { type: Date },
   image: { type: String, default: '' },
 }, { timestamps: true });

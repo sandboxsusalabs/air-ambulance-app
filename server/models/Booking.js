@@ -12,6 +12,12 @@ const journeyStageSchema = new mongoose.Schema({
 
 const bookingSchema = new mongoose.Schema({
   reference: { type: String, required: true, unique: true, default: () => `AC-${randomUUID().replace(/-/g, '').slice(0, 12).toUpperCase()}` },
+  rider: { type: mongoose.Schema.Types.ObjectId, ref: 'User', index: true },
+  duties: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Duty' }],
+  overallStatus: { type: String, enum: ['searching', 'driver assigned', 'picked up', 'in flight', 'arrived', 'completed', 'cancelled'], default: 'searching' },
+  cancellationReason: { type: String, trim: true, maxlength: 500 },
+  originalFleetId: { type: mongoose.Schema.Types.ObjectId, ref: 'Fleet' },
+  aircraftChanged: { type: Boolean, default: false },
   patient: {
     name: { type: String, required: true, trim: true, maxlength: 120 },
     age: { type: Number, min: 0, max: 120 },
@@ -39,6 +45,11 @@ const bookingSchema = new mongoose.Schema({
   tailNumber: { type: String, trim: true },
   journeyStages: { type: [journeyStageSchema], required: true, validate: [function hasCorrectStageCount(stages) { return this.mode === 'ground' ? stages.length === 1 : stages.length === 3; }, 'Journey stages do not match the selected mode'] },
   totalCost: { type: Number, required: true, min: 0 },
+  rating: {
+    stars: { type: Number, min: 1, max: 5 },
+    comment: { type: String, trim: true, maxlength: 1000 },
+    submittedAt: { type: Date },
+  },
   status: { type: String, enum: ['requested', 'confirmed', 'dispatched', 'in-flight', 'arrived', 'in-transit', 'completed', 'cancelled'], default: 'requested', index: true },
 }, { timestamps: true });
 
