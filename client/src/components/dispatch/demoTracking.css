@@ -1,0 +1,33 @@
+.demo-map-controls{position:absolute;z-index:5;right:12px;top:58px;display:flex;gap:7px}
+.demo-map-controls button{min-height:38px;display:flex;align-items:center;justify-content:center;gap:6px;padding:0 11px;border:1px solid #dfe8ed;border-radius:999px;background:#fff;color:#416579;box-shadow:0 4px 14px #18364d16;font:inherit;font-size:11px;font-weight:700;cursor:pointer}
+.demo-map-controls button[aria-pressed=true]{border-color:#b9dccc;background:#f2faf5;color:#397958}
+.demo-vehicle{position:relative;width:42px;height:42px;display:grid;place-items:center;filter:drop-shadow(0 4px 5px #0b334a55)}
+.demo-vehicle-icon{z-index:1;width:35px;height:35px;display:grid;place-items:center;border:2px solid #fff;border-radius:50%;background:#117eac;color:white}
+.demo-plane .demo-vehicle-icon{border-radius:12px;background:#7254aa}
+.demo-vehicle-icon svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.demo-plane .demo-vehicle-icon svg{fill:#fff;stroke:white}
+.demo-vehicle-pulse{position:absolute;inset:0;border:2px solid #1788b6;border-radius:50%;background:#1c91bd22;animation:demo-vehicle-pulse 1.65s ease-out infinite}
+.demo-plane .demo-vehicle-pulse{border-color:#7b5cb4;background:#876cc122;animation-duration:1.9s}
+.demo-eta-card{display:grid;gap:9px;min-width:0;padding:13px 14px;border:1px solid #e3ecef;border-radius:13px;background:#fff;box-shadow:0 7px 24px #17374c0d;color:#35576b}
+.demo-eta-card.compact{gap:7px;padding:10px 11px}
+.demo-eta-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.demo-tracking-badge{width:max-content;padding:4px 7px;border:1px solid #d1eadb;border-radius:999px;background:#f0faf4;color:#41835e;font-size:8px;font-weight:850;letter-spacing:.65px}
+.demo-eta-heading>small{display:flex;align-items:center;gap:4px;color:#78909d;font-size:10px}
+.demo-eta-heading>small b{color:#35576b;font-variant-numeric:tabular-nums}
+.demo-eta-status{font-size:12px;line-height:1.35}
+.demo-eta-progress,.demo-journey-progress>i{height:6px;overflow:hidden;border-radius:99px;background:#eaf0f3}
+.demo-eta-progress>i,.demo-journey-progress>i>b{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#42a574,#71bf8b);transition:width .35s linear}
+.demo-journey-progress{display:grid;gap:5px}
+.demo-journey-progress>span{display:flex;align-items:center;gap:5px;color:#8296a0;font-size:9px;font-weight:700}
+.demo-journey-progress>i>b{transition:width .35s linear}
+.demo-eta-note{color:#91a1a8;font-size:9px}
+.demo-map-eta{position:absolute;z-index:4;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));width:min(300px,calc(100% - 24px));pointer-events:none}
+.demo-map-eta .demo-eta-card{box-shadow:0 8px 30px #17374c24}
+.demo-list-progress{display:block;margin-top:4px;color:#4c956b;font-size:7px;font-weight:850;letter-spacing:.5px}
+.operator-flight-progress{display:block;margin-top:4px;color:#805eb7!important;font-size:7px!important}
+.operator-flight-progress-card{display:grid;gap:7px;margin-top:9px;padding-top:9px;border-top:1px solid #edf1f2}
+.operator-flight-progress-card>b{color:#7153a5;font-size:9px}
+@keyframes demo-vehicle-pulse{0%{transform:scale(.62);opacity:.9}100%{transform:scale(1.55);opacity:0}}
+@media(max-width:1023px){.driver-page .demo-map-eta,.operator-page .demo-map-eta{display:none}}
+@media(max-width:600px){.demo-map-controls{top:calc(65px + env(safe-area-inset-top,0px));right:9px;gap:5px}.demo-map-controls button{min-height:40px;padding:0 9px;font-size:10px}.demo-map-eta{right:9px;bottom:calc(12px + env(safe-area-inset-bottom,0px));width:min(260px,calc(100% - 18px))}.tracking-map .demo-map-eta{bottom:calc(73dvh + 8px)}.demo-map-eta .demo-eta-card{padding:9px 10px;gap:6px}.demo-map-eta .demo-eta-status{font-size:11px}}
+@media(prefers-reduced-motion:reduce){.demo-vehicle-pulse{animation:none}}

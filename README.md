@@ -15,6 +15,10 @@ Demo sign-in uses OTP `123456`:
 
 Tokens expire after 30 days. The hospital search and journey calculation endpoints remain public.
 
+## Scheduled bookings
+
+Riders can schedule pickup from 2 hours to 30 days ahead. `DISPATCH_LEAD_MINUTES` controls when the database sweeper starts dispatch (defaults to 60); due bookings are recovered after a server restart. Scheduled bookings do not reserve the selected aircraft in advance, so an aircraft that is unavailable at dispatch time is replaced using the normal same-airport operator fallback. Set `DEMO_SCHEDULE_TOOLS=true` or `DEMO_BOTS=true` on the server to show the rider's **Dispatch now** demo control.
+
 ## Testing the third ground leg
 
 The air duty dispatches ground leg 3 automatically when the operator marks the flight **In flight**. To test the driver offer:

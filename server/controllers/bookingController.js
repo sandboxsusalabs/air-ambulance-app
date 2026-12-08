@@ -7,6 +7,13 @@ const Duty = require('../models/Duty');
 const Airport = require('../models/Airport');
 const Driver = require('../models/Driver');
 const AirOperator = require('../models/AirOperator');
+const scheduling = require('../config/scheduling');
+
+function validateScheduledFor(value) {
+  const timestamp = new Date(value).getTime();
+  const delta = timestamp - Date.now();
+  return Number.isFinite(timestamp) && delta >= 2 * 60 * 60 * 1000 && delta <= 30 * 24 * 60 * 60 * 1000 ? new Date(timestamp) : null;
+}
 
 exports.createBooking = async (req, res) => {
   const body = req.body || {};
@@ -17,6 +24,10 @@ exports.createBooking = async (req, res) => {
   const pickupTime = patient.pickupTime;
   const emergencyLevel = patient.emergencyLevel;
   const mode = body.mode || 'air';
+  if (body.type !== undefined && !['instant', 'scheduled'].includes(body.type)) return res.status(400).json({ message: 'type must be instant or scheduled.' });
+  const type = body.type === 'scheduled' ? 'scheduled' : 'instant';
+  const scheduledFor = type === 'scheduled' ? validateScheduledFor(body.scheduledFor) : undefined;
+  if (type === 'scheduled' && !scheduledFor) return res.status(400).json({ message: 'Choose a pickup time at least 2 hours and no more than 30 days from now.' });
   if (typeof name !== 'string' || !name.trim() || name.length > 120
     || typeof phone !== 'string' || !/^[+\d][\d\s()-]{6,18}$/.test(phone.trim())
     || typeof condition !== 'string' || !condition.trim() || condition.length > 500
@@ -72,6 +83,9 @@ exports.createBooking = async (req, res) => {
     rider: req.user?._id,
     patient: { name: name.trim(), age: age === undefined || age === '' ? undefined : Number(age), gender: typeof gender === 'string' ? gender.trim().slice(0, 40) : '', phone: phone.trim(), condition: condition.trim(), attendants, pickupTime, emergencyLevel, lat, lng },
     mode,
+    type,
+    scheduledFor,
+    ...(type === 'scheduled' ? { overallStatus: 'scheduled', status: 'scheduled' } : {}),
     hospital: hasHospitalId ? hospital._id : undefined,
     hospitalSnapshot: hasHospitalId ? undefined : {
       name: hospital.name,
@@ -88,7 +102,7 @@ exports.createBooking = async (req, res) => {
     journeyStages,
     totalCost,
   });
-  if (fleetAircraft) {
+  if (fleetAircraft && type === 'instant') {
     const updated = await Fleet.findOneAndUpdate({ _id: fleetAircraft._id, status: 'available' }, { $set: { status: 'on_mission' } }, { new: true });
     if (!updated) {
       await Booking.findByIdAndDelete(booking._id);
@@ -122,21 +136,41 @@ exports.createBooking = async (req, res) => {
       timeline: [{ status: 'pending', at: new Date(), by: req.user._id }],
     })));
     booking.duties = createdDuties.map((duty) => duty._id);
-    booking.overallStatus = 'searching';
+    booking.overallStatus = type === 'scheduled' ? 'scheduled' : 'searching';
     await booking.save();
   } catch (error) {
     await Duty.deleteMany({ booking: booking._id });
     await Booking.findByIdAndDelete(booking._id);
-    if (fleetAircraft) await Fleet.updateOne({ _id: fleetAircraft._id, status: 'on_mission' }, { $set: { status: 'available' } });
+    if (fleetAircraft && type === 'instant') await Fleet.updateOne({ _id: fleetAircraft._id, status: 'on_mission' }, { $set: { status: 'available' } });
     throw error;
   }
-  try {
-    await require('../services/dispatchService').dispatchInitial(booking._id);
-  } catch (error) {
-    console.error('Initial dispatch failed:', error.message);
+  if (type === 'instant') {
+    try {
+      await require('../services/dispatchService').dispatchInitial(booking._id);
+    } catch (error) {
+      console.error('Initial dispatch failed:', error.message);
+    }
   }
   const saved = await Booking.findById(booking._id).populate('hospital').populate('aircraft').populate('fleetId');
-  res.status(201).json({ message: 'Booking created.', booking: saved });
+  res.status(201).json({ message: 'Booking created.', booking: saved, dispatchLeadMinutes: scheduling.dispatchLeadMinutes, scheduleToolsEnabled: scheduling.demoScheduleToolsEnabled });
+};
+
+exports.updateSchedule = async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ message: 'Invalid booking id.' });
+  const scheduledFor = validateScheduledFor(req.body?.scheduledFor);
+  if (!scheduledFor) return res.status(400).json({ message: 'Choose a pickup time at least 2 hours and no more than 30 days from now.' });
+  const booking = await Booking.findOneAndUpdate({ _id: req.params.id, rider: req.user._id, type: 'scheduled', overallStatus: 'scheduled', scheduleDispatchLockUntil: { $exists: false } }, { $set: { scheduledFor, 'patient.pickupTime': scheduledFor } }, { new: true });
+  if (!booking) return res.status(409).json({ message: 'Dispatch has started, so the pickup time can no longer be edited.' });
+  res.json({ booking, dispatchLeadMinutes: scheduling.dispatchLeadMinutes, scheduleToolsEnabled: scheduling.demoScheduleToolsEnabled });
+};
+
+exports.dispatchScheduledNow = async (req, res) => {
+  if (!scheduling.demoScheduleToolsEnabled) return res.status(404).json({ message: 'Dispatch now is available only in demo mode.' });
+  if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ message: 'Invalid booking id.' });
+  const booking = await Booking.findOne({ _id: req.params.id, rider: req.user._id, type: 'scheduled', overallStatus: 'scheduled' }).select('_id').lean();
+  if (!booking) return res.status(409).json({ message: 'This scheduled booking is no longer waiting for dispatch.' });
+  await require('../services/scheduleService').startScheduledBooking(booking._id, { force: true });
+  res.json({ message: 'Finding your ambulance now.' });
 };
 
 exports.getBooking = async (req, res) => {
@@ -154,7 +188,7 @@ exports.listBookings = async (req, res) => {
   }
   const filter = {};
   if (req.query.status !== undefined) {
-    const statuses = ['requested', 'confirmed', 'dispatched', 'in-flight', 'arrived', 'in-transit', 'completed', 'cancelled'];
+    const statuses = ['scheduled', 'requested', 'confirmed', 'dispatched', 'in-flight', 'arrived', 'in-transit', 'completed', 'cancelled'];
     if (!statuses.includes(req.query.status)) return res.status(400).json({ message: `status must be one of: ${statuses.join(', ')}.` });
     filter.status = req.query.status;
   }
@@ -162,12 +196,12 @@ exports.listBookings = async (req, res) => {
     Booking.find(filter).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).populate('hospital', 'name city').populate('aircraft', 'name type'),
     Booking.countDocuments(filter),
   ]);
-  res.json({ bookings, pagination: { page, limit, total, pages: Math.ceil(total / limit) } });
+  res.json({ bookings, pagination: { page, limit, total, pages: Math.ceil(total / limit) }, dispatchLeadMinutes: scheduling.dispatchLeadMinutes });
 };
 
 exports.listMyBookings = async (req, res) => {
-  const bookings = await Booking.find({ rider: req.user._id }).select('reference overallStatus status mode totalCost createdAt hospital hospitalSnapshot').sort({ createdAt: -1 }).limit(100).populate('hospital', 'name city').lean();
-  res.json({ bookings });
+  const bookings = await Booking.find({ rider: req.user._id }).select('reference overallStatus status type scheduledFor mode totalCost createdAt hospital hospitalSnapshot patient.name').sort({ createdAt: -1 }).limit(100).populate('hospital', 'name city').lean();
+  res.json({ bookings, dispatchLeadMinutes: scheduling.dispatchLeadMinutes, scheduleToolsEnabled: scheduling.demoScheduleToolsEnabled });
 };
 
 exports.getTrackingBooking = async (req, res) => {
@@ -190,7 +224,7 @@ exports.getTrackingBooking = async (req, res) => {
     if (duty.type === 'air' && duty.aircraft) return { ...duty, aircraft: await Fleet.findById(duty.aircraft).select('tailNumber model aircraftType').lean() };
     return duty;
   }));
-  res.json({ booking, duties: enrichedDuties });
+  res.json({ booking, duties: enrichedDuties, dispatchLeadMinutes: scheduling.dispatchLeadMinutes, scheduleToolsEnabled: scheduling.demoScheduleToolsEnabled });
 };
 
 exports.submitRating = async (req, res) => {

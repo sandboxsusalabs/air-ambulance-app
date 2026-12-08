@@ -15,7 +15,7 @@ exports.airportFleet = async (req, res) => {
   if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ message: 'Invalid airport id.' });
   const airport = await Airport.findById(req.params.id).lean();
   if (!airport) return res.status(404).json({ message: 'Airport not found.' });
-  const fleet = await Fleet.find({ baseAirport: airport._id }).populate('currentRoute.from currentRoute.to', 'name code city lat lng').sort({ tailNumber: 1 }).lean();
+  const fleet = await Fleet.find({ baseAirport: airport._id }).populate('currentRoute.from currentRoute.to', 'name code city lat lng').populate('operator', 'companyName').sort({ tailNumber: 1 }).lean();
   res.json({ airport, summary: summaryFor(fleet), aircraft: fleet, demo: true });
 };
 

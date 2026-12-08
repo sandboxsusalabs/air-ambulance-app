@@ -1,6 +1,7 @@
 import { Capacitor } from '@capacitor/core'
 import { Geolocation } from '@capacitor/geolocation'
 
+
 export function isGeolocationAvailable() {
   return Capacitor.isNativePlatform() || (typeof navigator !== 'undefined' && Boolean(navigator.geolocation))
 }

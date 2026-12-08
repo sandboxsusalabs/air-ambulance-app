@@ -14,7 +14,10 @@ const bookingSchema = new mongoose.Schema({
   reference: { type: String, required: true, unique: true, default: () => `AC-${randomUUID().replace(/-/g, '').slice(0, 12).toUpperCase()}` },
   rider: { type: mongoose.Schema.Types.ObjectId, ref: 'User', index: true },
   duties: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Duty' }],
-  overallStatus: { type: String, enum: ['searching', 'driver assigned', 'picked up', 'in flight', 'arrived', 'completed', 'cancelled'], default: 'searching' },
+  overallStatus: { type: String, enum: ['scheduled', 'searching', 'driver assigned', 'picked up', 'in flight', 'arrived', 'completed', 'cancelled'], default: 'searching' },
+  type: { type: String, enum: ['instant', 'scheduled'], default: 'instant', index: true },
+  scheduledFor: { type: Date, index: true },
+  scheduleDispatchLockUntil: { type: Date, index: true },
   cancellationReason: { type: String, trim: true, maxlength: 500 },
   originalFleetId: { type: mongoose.Schema.Types.ObjectId, ref: 'Fleet' },
   aircraftChanged: { type: Boolean, default: false },
@@ -50,7 +53,7 @@ const bookingSchema = new mongoose.Schema({
     comment: { type: String, trim: true, maxlength: 1000 },
     submittedAt: { type: Date },
   },
-  status: { type: String, enum: ['requested', 'confirmed', 'dispatched', 'in-flight', 'arrived', 'in-transit', 'completed', 'cancelled'], default: 'requested', index: true },
+  status: { type: String, enum: ['scheduled', 'requested', 'confirmed', 'dispatched', 'in-flight', 'arrived', 'in-transit', 'completed', 'cancelled'], default: 'requested', index: true },
 }, { timestamps: true });
 
 module.exports = mongoose.model('Booking', bookingSchema);

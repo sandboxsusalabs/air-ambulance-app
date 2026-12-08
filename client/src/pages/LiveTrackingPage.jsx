@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
-import { AlertTriangle, ArrowLeft, ArrowRight, Check, CheckCircle2, Clock3, Copy, MapPin, Phone, RefreshCw, Star, X } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, ArrowRight, Check, CheckCircle2, Clock3, Copy, Phone, RefreshCw, Star, X } from 'lucide-react'
 import api from '../services/api'
 import { getGroundRoute } from '../services/journeyService'
 import { curvedFlightLine } from '../utils/geo'
 import useDispatchSocket from '../hooks/useDispatchSocket'
 import DispatchMap from '../components/dispatch/DispatchMap'
+import DemoEtaCard from '../components/dispatch/DemoEtaCard'
+import ScheduledBookingCard from '../components/ScheduledBookingCard'
 import CompletionModal from '../components/CompletionModal'
 import { Toast } from '../components/dispatch/DispatchUi'
 import './tracking.css'
@@ -117,9 +119,13 @@ export default function LiveTrackingPage() {
   const [ratingComment, setRatingComment] = useState('')
   const [ratingSaving, setRatingSaving] = useState(false)
   const [ratingSaved, setRatingSaved] = useState(false)
+  const [dispatchLeadMinutes, setDispatchLeadMinutes] = useState(60)
+  const [scheduleToolsEnabled, setScheduleToolsEnabled] = useState(false)
   const completionSeenFor = useRef('')
   const previousStatuses = useRef(new Map())
+  const previousBookingStatus = useRef(null)
   const toastTimer = useRef(null)
+  const demoStartLocation = useRef({ dutyId: '', location: null })
 
   const flashToast = useCallback((message, type = 'info') => {
     setToast({ message, type }); window.clearTimeout(toastTimer.current); toastTimer.current = window.setTimeout(() => setToast(null), 4200)
@@ -127,6 +133,10 @@ export default function LiveTrackingPage() {
   const load = useCallback(async (initial = false) => {
     try {
       const { data } = await api.get(`/bookings/${bookingId}/tracking`)
+      setDispatchLeadMinutes(data.dispatchLeadMinutes || 60)
+      setScheduleToolsEnabled(Boolean(data.scheduleToolsEnabled))
+      if (previousBookingStatus.current === 'scheduled' && data.booking?.overallStatus !== 'scheduled') flashToast('Finding your ambulance now.', 'success')
+      previousBookingStatus.current = data.booking?.overallStatus || null
       setBooking(data.booking)
       const loadedDuties = Array.isArray(data?.duties) ? data.duties.filter(Boolean) : []
       setDuties(loadedDuties)
@@ -151,7 +161,7 @@ export default function LiveTrackingPage() {
   }, [bookingId, load])
   const onBookingUpdated = useCallback((event) => {
     if (String(event?.booking?._id) !== String(bookingId)) return
-    if (event.booking?.overallStatus && event.booking.overallStatus !== booking?.overallStatus) flashToast(`Booking status: ${event.booking.overallStatus}`, 'success')
+    if (event.booking?.overallStatus && event.booking.overallStatus !== booking?.overallStatus && booking?.overallStatus !== 'scheduled') flashToast(`Booking status: ${event.booking.overallStatus}`, 'success')
     setBooking((current) => ({ ...current, ...event?.booking }))
     load()
   }, [bookingId, booking?.overallStatus, flashToast, load])
@@ -205,11 +215,11 @@ export default function LiveTrackingPage() {
     finally { setRatingSaving(false) }
   }
 
-  const activeGround = duties.find((duty) => duty.type === 'ground' && duty.driver && duty.status !== 'completed' && duty.status !== 'cancelled')
-  const mapDuty = activeGround || duties.find((duty) => duty.type === 'air' && duty.status !== 'completed' && duty.status !== 'cancelled') || duties[0]
-  const mapLocation = activeGround?.driver?.location
+  const mapDuty = duties.find((duty) => !['completed', 'cancelled'].includes(duty?.status)) || duties.at(-1)
+  const mapLocation = mapDuty?.type === 'ground' ? mapDuty?.driver?.location : null
   useEffect(() => {
     let alive = true
+    if (demoStartLocation.current.dutyId !== String(mapDuty?._id || '')) demoStartLocation.current = { dutyId: String(mapDuty?._id || ''), location: mapLocation ? { lat: mapLocation.lat, lng: mapLocation.lng } : null }
     const setFallback = () => {
       if (mapDuty?.type === 'air' && mapDuty.pickup && mapDuty.drop) setMapRoute(curvedFlightLine([mapDuty.pickup.lat, mapDuty.pickup.lng], [mapDuty.drop.lat, mapDuty.drop.lng]))
       else if (mapDuty?.pickup && mapDuty.drop) setMapRoute([[mapDuty.pickup.lat, mapDuty.pickup.lng], [mapDuty.drop.lat, mapDuty.drop.lng]])
@@ -217,15 +227,15 @@ export default function LiveTrackingPage() {
     }
     if (!mapDuty?.pickup || !mapDuty?.drop) { setMapRoute([]); return () => { alive = false } }
     if (mapDuty.type === 'air') { setFallback(); return () => { alive = false } }
-    const start = mapLocation && ['en_route_to_pickup', 'accepted'].includes(mapDuty.status) ? mapLocation : ['patient_onboard', 'in_transit'].includes(mapDuty.status) && mapLocation ? mapLocation : mapDuty.pickup
-    const target = ['patient_onboard', 'in_transit'].includes(mapDuty.status) ? mapDuty.drop : mapDuty.pickup
-    getGroundRoute(start, target).then((first) => {
+    const onboard = ['patient_onboard', 'in_transit'].includes(mapDuty.status)
+    const start = onboard ? mapDuty.pickup : demoStartLocation.current.location || mapDuty.pickup
+    const pickupRoute = onboard ? Promise.resolve(null) : getGroundRoute(start, mapDuty.pickup)
+    Promise.all([pickupRoute, getGroundRoute(mapDuty.pickup, mapDuty.drop)]).then(([approach, onward]) => {
       if (!alive) return
-      if (target === mapDuty.drop) setMapRoute(first)
-      else getGroundRoute(mapDuty.pickup, mapDuty.drop).then((second) => { if (alive) setMapRoute([...first, ...second.slice(1)]) }).catch(setFallback)
+      setMapRoute(approach ? [...approach.geometry, ...onward.geometry.slice(1)] : onward.geometry)
     }).catch(setFallback)
     return () => { alive = false }
-  }, [mapDuty, mapLocation?.lat, mapLocation?.lng])
+  }, [mapDuty?._id, mapDuty?.type, mapDuty?.status, mapDuty?.pickup?.lat, mapDuty?.pickup?.lng, mapDuty?.drop?.lat, mapDuty?.drop?.lng])
   const retry = async (dutyId) => { setRetrying(dutyId); try { await api.post(`/bookings/duties/${dutyId}/retry`); flashToast('Dispatch retry started.', 'success'); await load() } catch (requestError) { flashToast(requestError.response?.data?.message || 'Could not retry dispatch.', 'error') } finally { setRetrying('') } }
   const cancel = async (event) => { event.preventDefault(); setBusy(true); try { await api.post(`/bookings/${bookingId}/cancel`, { reason: cancelReason }); setCancelOpen(false); flashToast('Booking cancelled.', 'success'); await load() } catch (requestError) { flashToast(requestError.response?.data?.message || 'Could not cancel booking.', 'error') } finally { setBusy(false) } }
   const hospitalName = booking?.hospital?.name || booking?.hospitalSnapshot?.name || duties.find((duty) => duty?.legIndex === 3)?.drop?.name || 'the hospital'
@@ -233,7 +243,7 @@ export default function LiveTrackingPage() {
 
   return <main className="tracking-page">
     <header className="tracking-header"><Link to="/my-bookings" className="tracking-back"><ArrowLeft size={17} /><span>My bookings</span></Link><Link to="/" className="tracking-brand"><span className="tracking-brand-mark">✚</span><b>AirAmbulance</b><small>LIVE TRACKING</small></Link><span className={`tracking-overall-chip status-${(booking?.overallStatus || 'searching').replaceAll(' ', '-')}`}>{booking?.overallStatus || 'searching'}</span></header>
-    <div className="tracking-content"><section className="tracking-sheet">
+    <div className={`tracking-content${booking?.overallStatus === 'scheduled' ? ' tracking-content-scheduled' : ''}`}><section className="tracking-sheet">{booking?.overallStatus === 'scheduled' ? <><div className="tracking-booking-heading"><div><p>BOOKING {booking?.reference || ''}</p><h1>Pickup scheduled</h1><span>{booking?.hospital?.name || booking?.hospitalSnapshot?.name || 'Hospital destination'}</span></div></div><ScheduledBookingCard key={`${booking?._id}-${booking?.scheduledFor}`} booking={{ ...booking, duties }} leadMinutes={dispatchLeadMinutes} toolsEnabled={scheduleToolsEnabled} onChanged={() => load()} /><p className="scheduled-tracking-note">Your journey switches to live tracking when dispatch begins.</p></> : <>
         {journeyCompleted && <div className="tracking-completed-banner" role="status"><span><CheckCircle2 size={22} /></span><div><b>Journey completed</b><small>The patient has reached {hospitalName} safely.</small></div><button type="button" onClick={() => setSummaryExpanded((expanded) => !expanded)}>{summaryExpanded ? 'Hide summary' : 'View summary'}</button></div>}
         {journeyCompleted && summaryExpanded && <section className="tracking-completion-inline" aria-label="Completed journey summary"><div className="tracking-completion-inline-heading"><CheckCircle2 size={19} /><h2>Journey summary</h2></div><JourneySummaryDetails {...completionDetails} /></section>}<div className="tracking-booking-heading"><div><p>BOOKING {booking?.reference || ''}</p><h1>Live transfer status</h1><span>{booking?.hospital?.name || booking?.hospitalSnapshot?.name || 'Hospital destination'} · {booking?.patient?.name || 'Patient'}</span></div>{booking?.status !== 'cancelled' && booking?.overallStatus !== 'completed' && <button type="button" className="tracking-cancel-link" onClick={() => setCancelOpen(true)}><X size={15} />Cancel</button>}</div>
       {error && <div className="tracking-error" role="alert">{error} <button type="button" onClick={() => load(true)}>Try again</button></div>}
@@ -242,7 +252,7 @@ export default function LiveTrackingPage() {
         <div className="tracking-legs">{duties.map((duty) => duty.type === 'air' ? <AirDutyCard key={duty._id} duty={duty} legIndex={duty.legIndex} booking={booking} onRetry={retry} retrying={retrying === duty._id} /> : <GroundDutyCard key={duty._id} duty={duty} legIndex={duty.legIndex} onRetry={retry} retrying={retrying === duty._id} />)}</div>
         {booking?.overallStatus === 'cancelled' && <p className="tracking-cancelled-note">This booking was cancelled{booking.cancellationReason ? `: ${booking.cancellationReason}` : '.'}</p>}
         <div className="tracking-footer"><span>Estimated transfer · {formatMoney(booking?.totalCost)}</span><a href="tel:108"><AlertTriangle size={14} />Emergency 108</a></div>
-      </>}</section><section className="tracking-map" aria-label="Live transfer map"><DispatchMap duty={mapDuty} location={mapLocation} route={mapRoute} mode={mapDuty?.type || 'ground'} /><div className="tracking-map-label"><span className="tracking-live-dot" />LIVE MAP</div>{mapLocation && <div className="tracking-map-driver"><MapPin size={14} />Driver location updating</div>}</section></div>
+      </>}</>}</section>{booking?.overallStatus !== 'scheduled' && <section className="tracking-map" aria-label="Demo live transfer map"><DispatchMap duty={mapDuty} location={mapLocation} route={mapRoute} mode={mapDuty?.type || 'ground'} demoLeg={mapDuty} bottomPadding={290} /><div className="tracking-map-label"><span className="tracking-live-dot" />DEMO LIVE MAP</div>{mapDuty && <div className="demo-map-eta"><DemoEtaCard leg={mapDuty} duties={duties} route={mapRoute} /></div>}</section>}</div>
     {cancelOpen && <div className="tracking-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) setCancelOpen(false) }}><form className="tracking-cancel-modal" onSubmit={cancel}><button type="button" className="tracking-modal-close" aria-label="Close" onClick={() => setCancelOpen(false)}><X size={18} /></button><span className="tracking-modal-icon"><AlertTriangle size={21} /></span><p>BOOKING CANCELLATION</p><h2>Cancel this transfer?</h2><span>Your dispatch team will be notified. Please tell us why you’re cancelling.</span><label>Reason<textarea required minLength={3} maxLength={500} rows={3} value={cancelReason} onChange={(event) => setCancelReason(event.target.value)} placeholder="Add a brief reason" /></label><div><button type="button" onClick={() => setCancelOpen(false)} disabled={busy}>Keep booking</button><button type="submit" disabled={busy || cancelReason.trim().length < 3}>{busy ? 'Cancelling…' : 'Confirm cancellation'}</button></div></form></div>}
     {journeyCompleted && completionModalOpen && <CompletionModal title="Journey completed" description={`The patient has reached ${hospitalName} safely.`} label="Journey completion" onClose={closeCompletion} actions={<><button className="completion-action" type="button" onClick={closeCompletion} data-modal-initial>Done</button><button className="completion-action" type="button" onClick={viewSummary}>View summary</button><button className="completion-action primary" type="button" onClick={() => navigate('/', { replace: true })}>Book another journey</button></>}><JourneySummaryDetails {...completionDetails} /></CompletionModal>}
     <Toast message={toast?.message} type={toast?.type} onClose={() => setToast(null)} />

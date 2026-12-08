@@ -12,6 +12,7 @@ import DriverDashboard from './pages/DriverDashboard'
 import OperatorDashboard from './pages/OperatorDashboard'
 import LiveTrackingPage from './pages/LiveTrackingPage'
 import MyBookingsPage from './pages/MyBookingsPage'
+import AdminDashboard from './pages/AdminDashboard'
 import { useFlowStore } from './state/flowStore'
 import { useAuthStore } from './state/authStore'
 import ErrorBoundary from './components/ErrorBoundary'
@@ -67,26 +68,35 @@ function Login() {
   const [otp, setOtp] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [needsOperatorSetup, setNeedsOperatorSetup] = useState(false)
+  const [airports, setAirports] = useState([])
+  const [companyName, setCompanyName] = useState('')
+  const [baseAirportId, setBaseAirportId] = useState('')
+  useEffect(() => { api.get('/airports').then(({ data }) => setAirports(data.airports || [])).catch(() => setAirports([])) }, [])
   const submit = async (event) => {
     event.preventDefault(); setError(''); setBusy(true)
     try {
-      if (!otpSent) { await api.post('/auth/request-otp', { phone, role }); setOtpSent(true) }
+      if (!otpSent) {
+        const { data } = await api.post('/auth/request-otp', { phone, role })
+        setNeedsOperatorSetup(Boolean(data.needsOperatorSetup))
+        setOtpSent(true)
+      }
       else {
-        const { data } = await api.post('/auth/verify-otp', { phone, otp, name, role })
+        const { data } = await api.post('/auth/verify-otp', { phone, otp, name, role, ...(role === 'operator' && needsOperatorSetup ? { companyName, baseAirportId } : {}) })
         useAuthStore.getState().setAuth(data.token, data.user)
         navigate(returnRouteFor(data.user.role, location.state?.returnTo), { replace: true })
       }
     } catch (requestError) { setError(requestError.userMessage || requestError.response?.data?.message || 'Could not sign in. Please try again.') }
     finally { setBusy(false) }
   }
-  return <main className="auth-shell"><section className="auth-card login-card"><Link className="auth-back" to="/">← Choose a role</Link><div className="auth-brand">AIRCARE <span>DISPATCH</span></div><p className="auth-kicker">SECURE DEMO SIGN IN</p><h1>{otpSent ? 'Enter your code' : 'Sign in with phone'}</h1><p className="auth-copy">We’ll send a one-time code to verify your account. Demo code: <b>123456</b>.</p>
+  return <main className="auth-shell"><section className="auth-card login-card"><Link className="auth-back" to="/">← Choose a role</Link><div className="auth-brand">AIRCARE <span>DISPATCH</span></div><p className="auth-kicker">SECURE DEMO ACCESS</p><h1>{otpSent ? 'Enter your code' : 'Sign in or create an account'}</h1><p className="auth-copy">{otpSent ? 'Enter the one-time code to continue.' : 'Enter your phone number. New number? We will create your account.'} Demo code: <b>123456</b>.</p>
     <form className="auth-form" onSubmit={submit}><label>Continue as<select value={role} onChange={(event) => setRole(event.target.value)} disabled={otpSent}><option value="rider">Rider</option><option value="driver">Driver</option><option value="operator">Air Operator</option><option value="admin">Administrator</option></select></label>
     <label>Phone number<input autoComplete="tel" inputMode="tel" required value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="e.g. 9000000001" disabled={otpSent} /></label>
-    {otpSent && <><label>Your name (optional)<input autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} placeholder="Name" /></label><label>One-time code<input autoComplete="one-time-code" inputMode="numeric" required maxLength={6} value={otp} onChange={(event) => setOtp(event.target.value)} placeholder="123456" /></label></>}
+    {otpSent && <><label>Your name (optional)<input autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} placeholder="Name" /></label>{role === 'operator' && needsOperatorSetup && <><label>Company name<input required maxLength={120} value={companyName} onChange={(event) => setCompanyName(event.target.value)} placeholder="Your air ambulance company" /></label><label>Base airport<select required value={baseAirportId} onChange={(event) => setBaseAirportId(event.target.value)}><option value="">Choose your base airport</option>{airports.map((airport) => <option key={airport._id} value={airport._id}>{airport.city} - {airport.name} ({airport.code})</option>)}</select></label><small className="auth-signup-hint">Your company profile includes two starter aircraft and two pilots.</small></>}<label>One-time code<input autoComplete="one-time-code" inputMode="numeric" required maxLength={6} value={otp} onChange={(event) => setOtp(event.target.value)} placeholder="123456" /></label></>}
+    <aside className="auth-demo-hint"><b>Demo accounts | OTP 123456</b><span>Rider 9000000001 | Driver 9000000002</span><span>Air Operator 9000000003 | Admin 9000000004</span></aside>
     {error && <p className="auth-error" role="alert">{error}</p>}<button className="auth-submit" disabled={busy}>{busy ? 'Please wait…' : otpSent ? 'Verify and continue' : 'Send one-time code'}</button></form></section></main>
 }
 
-function Placeholder({ role }) { return <main className="auth-shell"><section className="auth-card"><div className="auth-brand">AIRCARE <span>DISPATCH</span></div><p className="auth-kicker">{role.toUpperCase()} WORKSPACE</p><h1>Dispatch workspace</h1><p className="auth-copy">Your {role} tools will appear here.</p></section></main> }
 function ProtectedRole({ role, children }) {
   const location = useLocation()
   const token = useAuthStore((state) => state.token)
@@ -114,5 +124,5 @@ function AuthRedirectHandler() {
 export default function App() {
   const token = useAuthStore((state) => state.token)
   const role = useAuthStore((state) => state.user?.role)
-  return <><AuthRedirectHandler /><Routes><Route path="/" element={token ? role && role !== 'rider' ? <Navigate to={routeFor(role)} replace /> : <Flow /> : <Welcome />} /><Route path="/browse" element={<Flow />} /><Route path="/login" element={<Login />} /><Route path="/my-bookings" element={<ProtectedRole role="rider"><MyBookingsPage /></ProtectedRole>} /><Route path="/track/:bookingId" element={<ProtectedRole role="rider"><ErrorBoundary><LiveTrackingPage /></ErrorBoundary></ProtectedRole>} /><Route path="/driver" element={<ProtectedRole role="driver"><ErrorBoundary><DriverDashboard /></ErrorBoundary></ProtectedRole>} /><Route path="/operator" element={<ProtectedRole role="operator"><ErrorBoundary><OperatorDashboard /></ErrorBoundary></ProtectedRole>} /><Route path="/admin" element={<ProtectedRole role="admin"><Placeholder role="admin" /></ProtectedRole>} /><Route path="*" element={<Navigate to="/" replace />} /></Routes></>
+  return <><AuthRedirectHandler /><Routes><Route path="/" element={token ? role && role !== 'rider' ? <Navigate to={routeFor(role)} replace /> : <Flow /> : <Welcome />} /><Route path="/browse" element={<Flow />} /><Route path="/login" element={<Login />} /><Route path="/my-bookings" element={<ProtectedRole role="rider"><MyBookingsPage /></ProtectedRole>} /><Route path="/track/:bookingId" element={<ProtectedRole role="rider"><ErrorBoundary><LiveTrackingPage /></ErrorBoundary></ProtectedRole>} /><Route path="/driver" element={<ProtectedRole role="driver"><ErrorBoundary><DriverDashboard /></ErrorBoundary></ProtectedRole>} /><Route path="/operator" element={<ProtectedRole role="operator"><ErrorBoundary><OperatorDashboard /></ErrorBoundary></ProtectedRole>} /><Route path="/admin" element={<ProtectedRole role="admin"><ErrorBoundary><AdminDashboard /></ErrorBoundary></ProtectedRole>} /><Route path="*" element={<Navigate to="/" replace />} /></Routes></>
 }

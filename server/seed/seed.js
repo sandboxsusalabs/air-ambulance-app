@@ -160,6 +160,34 @@ async function seed() {
     }
   }
 
+  const demoOperator = savedOperators[0];
+  const busiestAirportCodes = ['DEL', 'BOM', 'MAA', 'BLR', 'HYD', 'CCU'];
+  const busiestAirports = seededAirports.filter((airport) => busiestAirportCodes.includes(airport.code));
+  for (const airport of busiestAirports) {
+    let availableFleet = await Fleet.find({ baseAirport: airport._id, status: 'available' }).sort({ tailNumber: 1 });
+    let suffix = 1;
+    while (availableFleet.length < 5) {
+      const tailNumber = `VT-DEMO-${airport.code}-${String(suffix++).padStart(2, '0')}`;
+      if (await Fleet.exists({ tailNumber })) continue;
+      const type = aircraft[(availableFleet.length + 1) % aircraft.length];
+      const [created] = await Fleet.create([{
+        tailNumber, aircraftType: type.type, model: ['Beechcraft King Air C90', 'Learjet 45', 'Pilatus PC-12'][availableFleet.length % 3],
+        baseAirport: airport._id, status: 'available', capacity: type.capacity, cruiseSpeed: type.speed, pricePerKm: type.pricePerKm,
+        equipment: type.equipment, staff: { doctors: 0, paramedics: 1, nurses: 1 }, facilities: type.facilities,
+        pilotName: 'A. Sharma', image: type.image,
+      }]);
+      availableFleet.push(created);
+    }
+    availableFleet = availableFleet.slice(0, 5);
+    const pilots = [0, 1, 2].map((pilotIndex) => ({
+      name: [`Captain A. Sharma`, `Captain R. Nair`, `Captain M. Singh`][pilotIndex],
+      licenseNo: `DEMO-${airport.code}-${pilotIndex + 1}`,
+      status: 'available',
+    }));
+    for (const aircraftItem of availableFleet) await Fleet.updateOne({ _id: aircraftItem._id }, { $set: { operator: demoOperator._id, pilots } });
+    await AirOperator.updateOne({ _id: demoOperator._id }, { $addToSet: { baseAirports: airport._id } });
+  }
+
   const driverCities = [...new Set([...seededAirports.map((airport) => airport.city), ...cityData.map((item) => item.city)])];
   const seededDriverAccounts = [];
   for (let index = 0; index < 40; index += 1) {
@@ -179,6 +207,13 @@ async function seed() {
   for (const account of demoAccounts) console.log(`  ${account.role}: ${account.phone}`);
   console.log('Seeded driver logins (OTP 123456):');
   for (const account of seededDriverAccounts) console.log(`  ${account.phone} | ${account.city}`);
+  const allOperators = await AirOperator.find().populate('users', 'phone').populate('baseAirports', 'name code city').sort({ companyName: 1 }).lean();
+  console.log('Operator logins (OTP 123456):');
+  for (const operator of allOperators) {
+    const phones = (operator.users || []).map((user) => user.phone).filter(Boolean).join(', ') || operator.contactPhone || 'no linked phone';
+    const bases = (operator.baseAirports || []).map((airport) => airport.code || airport.city).filter(Boolean).join(', ') || 'no base airports';
+    console.log(`  ${phones} | ${operator.companyName} | ${bases}`);
+  }
 }
 
 seed().catch((error) => { console.error(`Seed failed: ${error.message}`); process.exitCode = 1; }).finally(async () => { if (mongoose.connection.readyState !== 0) await mongoose.disconnect(); });

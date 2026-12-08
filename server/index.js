@@ -97,6 +97,10 @@ async function startServer() {
       await dispatch.sweepExpiredOffers();
       const sweeper = setInterval(() => dispatch.sweepExpiredOffers().catch((error) => console.error('Dispatch sweeper failed:', error.message)), 2000);
       sweeper.unref();
+      const scheduling = require('./services/scheduleService');
+      await scheduling.sweepScheduledBookings();
+      const scheduleSweeper = setInterval(() => scheduling.sweepScheduledBookings().catch((error) => console.error('Scheduled booking sweeper failed:', error.message)), 30_000);
+      scheduleSweeper.unref();
     } else {
       console.warn(
         "MONGO_URI is not configured. Booking requests will be unavailable.",

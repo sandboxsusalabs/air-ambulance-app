@@ -99,6 +99,9 @@ async function main() {
     await waitFor(browser, `document.body.innerText.includes('Driver center') && !!document.querySelector('[role="dialog"]')`, 'incoming duty offer')
     await evaluate(browser, `Array.from(document.querySelectorAll('button')).find((button)=>button.innerText.includes('Accept duty'))?.click()`)
     await waitFor(browser, `document.body.innerText.includes('Duty in progress')`, 'accepted active duty card')
+    await waitFor(browser, `Array.from(document.querySelectorAll('.active-duty-actions button')).some((button) => button.innerText.includes('Start to pickup') && !button.disabled)`, 'driver first status action')
+    await waitFor(browser, `!!document.querySelector('.demo-eta-card .demo-tracking-badge') && !!document.querySelector('.demo-map-controls button')`, 'demo ETA and map controls on driver page')
+    if (!(await evaluate(browser, 'document.documentElement.scrollWidth <= window.innerWidth'))) throw new Error('Driver page overflows horizontally at 390x844.')
     const active = await evaluate(browser, `({map:!!document.querySelector('.dispatch-map-panel .maplibregl-map, .dispatch-map-panel canvas, .dispatch-map-panel [class*="map"]'), navigate:document.querySelector('.active-duty-actions a')?.href, button:document.querySelector('.active-duty-actions button')?.innerText})`)
     if (!active.navigate?.startsWith('https://www.google.com/maps/dir/?api=1&destination=')) throw new Error(`Navigate link is missing or invalid: ${JSON.stringify(active)}`)
     if (!active.map) throw new Error('Active duty map did not render.')
@@ -112,6 +115,8 @@ async function main() {
     await evaluate(browser, `Array.from(document.querySelectorAll('.active-duty-actions button')).find((button)=>button.innerText.includes('Completed'))?.click()`)
     await waitFor(browser, `document.body.innerText.includes('TRANSFER COMPLETE') && !!document.querySelector('[role="dialog"]') && document.querySelector('[role="dialog"]').innerText.includes('Duty completed')`, 'duty completion modal')
     console.log('Driver completed the duty; Duty completed modal rendered.')
+    await browser.send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 768, deviceScaleFactor: 1, mobile: false })
+    if (!(await evaluate(browser, 'document.documentElement.scrollWidth <= window.innerWidth'))) throw new Error('Driver page overflows horizontally at 1366x768.')
   } finally {
     browser.close(); browser.chrome.kill()
     try { fs.rmSync(browser.profile, { recursive: true, force: true }) } catch {}

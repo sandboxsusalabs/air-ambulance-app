@@ -128,6 +128,8 @@ async function main() {
   const accepted = await evaluate(`(() => { const button = Array.from(document.querySelectorAll('button')).find((item) => item.innerText.includes('Accept duty') && !item.disabled); if (!button) return false; button.click(); return true })()`)
   if (!accepted) throw new Error('Air duty accept button was not enabled.')
   await waitFor("document.body.innerText.includes('Active duty') && Array.from(document.querySelectorAll('button')).some((button) => button.innerText.trim() === 'Crew briefed')", 'accepted air duty')
+  await waitFor("!!document.querySelector('.demo-eta-card .demo-tracking-badge') && !!document.querySelector('.demo-map-controls button')", 'demo ETA and map controls on operator page')
+  if (!(await evaluate('document.documentElement.scrollWidth <= window.innerWidth', browser))) throw new Error('Operator page overflows horizontally at 1366x768.')
   console.log('Operator accepted the air duty in the dashboard.')
 
   await clickButton('Crew briefed', 'Departed')
@@ -154,6 +156,8 @@ async function main() {
   if (!completion.summary.includes('FLIGHT COMPLETE') || !completion.aircraftRow.toLowerCase().includes('available') || (completedPilotName && !completion.pilotAvailable)) throw new Error(`Completion summary, released aircraft or pilot missing: ${JSON.stringify(completion)}`)
   await waitFor("document.body.innerText.includes('Landed') && document.body.innerText.includes('Finding ambulance')", 'rider tracking after Landed', 25000, riderBrowser)
   console.log(`Landed rendered the Flight completed modal and released aircraft ${chosen.aircraft.tailNumber}.`)
+  await browser.send('Emulation.setDeviceMetricsOverride', { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false })
+  if (!(await evaluate('document.documentElement.scrollWidth <= window.innerWidth', browser))) throw new Error('Operator page overflows horizontally at 1920x1080.')
   const consoleErrors = [...browser.errors, ...riderBrowser.errors]
   console.log(consoleErrors.length ? `Browser console errors observed: ${consoleErrors.join(' | ')}` : 'Operator and rider browser consoles: no runtime or log errors.')
   if (consoleErrors.length) throw new Error(`Browser console reported errors: ${consoleErrors.join(' | ')}`)

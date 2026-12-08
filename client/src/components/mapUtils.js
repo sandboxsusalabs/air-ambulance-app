@@ -17,10 +17,9 @@ export const MAP_STYLE_URL =
   "https://tiles.openfreemap.org/styles/liberty";
 
 // App data is { lat, lng } or [lat, lng]. MapLibre needs [lng, lat].
-export const toMapCoordinate = (point) =>
-  Array.isArray(point)
-    ? [Number(point[1]), Number(point[0])]
-    : [Number(point.lng), Number(point.lat)];
+import { toLngLatPair } from '../utils/coordinates';
+
+export const toMapCoordinate = (point) => toLngLatPair(point);
 
 // OSRM and GeoJSON already give [lng, lat]. Do NOT convert them again.
 export const fromOsrm = (coords = []) =>

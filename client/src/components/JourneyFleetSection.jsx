@@ -48,6 +48,7 @@ export default function JourneyFleetSection({ airport, departureAirport, selecte
               const statusReason = item.status === 'on_mission' ? 'Currently on mission' : item.status === 'returning' ? 'Aircraft is returning' : 'Under maintenance'
               return <article key={item._id} className={`journey-fleet-card ${previewing ? 'previewing' : ''} ${item._id === selectedId ? 'selected' : ''} status-${item.status}`} onClick={() => onPreview?.(item)}>
                 <div className="journey-fleet-card-top"><b>{item.tailNumber}</b><span className={`journey-fleet-status ${item.status}`}>{item.status.replace('_', ' ')}</span></div>
+                <small className="journey-fleet-operator">Operated by {item.operator?.companyName || 'Independent operator'}</small>
                 <strong>{item.model}</strong><small>{item.aircraftType}</small>
                 <div className="journey-fleet-facts"><span>{item.capacity} patient capacity</span><span><Users size={12} />{staffLabel(staff)}</span><span>{money(item.pricePerKm)}/km</span></div>
                 {item._id === selectedId && <span className="journey-fleet-selected-badge"><Check size={12} /> Selected</span>}

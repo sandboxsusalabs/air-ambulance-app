@@ -6,6 +6,7 @@ const Driver = require('../models/Driver');
 const AirOperator = require('../models/AirOperator');
 const Fleet = require('../models/Fleet');
 const Airport = require('../models/Airport');
+const User = require('../models/User');
 const realtime = require('./realtimeService');
 
 const activeStatuses = ['accepted', 'en_route_to_pickup', 'arrived_pickup', 'patient_onboard', 'in_transit'];
@@ -58,6 +59,18 @@ async function airCandidates(duty) {
     seen.add(String(operator._id));
     candidates.push({ operator, aircraft });
   }
+  const demoPhone = (process.env.DEMO_OPERATOR_PHONE || '9000000003').replace(/[\s()-]/g, '');
+  if (demoPhone) {
+    const demoUser = await User.findOne({ phone: demoPhone }).select('_id').lean();
+    const demoOperator = demoUser ? await AirOperator.findOne({ users: demoUser._id }).lean() : null;
+    const demoAircraft = airport && demoOperator ? await Fleet.findOne({ baseAirport: airport._id, operator: demoOperator._id, status: 'available' }).sort({ tailNumber: 1 }).lean() : null;
+    if (demoOperator && demoAircraft && !excluded.includes(String(demoOperator._id))) {
+      for (let index = candidates.length - 1; index >= 0; index -= 1) {
+        if (String(candidates[index].operator._id) === String(demoOperator._id)) candidates.splice(index, 1);
+      }
+      candidates.unshift({ operator: demoOperator, aircraft: demoAircraft });
+    }
+  }
   return candidates;
 }
 
@@ -91,8 +104,9 @@ function dutyPayload(duty) {
 }
 
 async function calculateBookingStatus(bookingId) {
-  const [booking, duties] = await Promise.all([Booking.findById(bookingId).select('status rider').lean(), Duty.find({ booking: bookingId }).sort({ legIndex: 1 }).select('legIndex type status assignedTo').lean()]);
+  const [booking, duties] = await Promise.all([Booking.findById(bookingId).select('status rider type overallStatus scheduleDispatchLockUntil').lean(), Duty.find({ booking: bookingId }).sort({ legIndex: 1 }).select('legIndex type status assignedTo').lean()]);
   if (!booking || !duties.length) return null;
+  if (booking.type === 'scheduled' && booking.overallStatus === 'scheduled' && booking.scheduleDispatchLockUntil) return 'scheduled';
   let overallStatus;
   if (booking.status === 'cancelled' || duties.every((duty) => duty.status === 'cancelled')) overallStatus = 'cancelled';
   else if (duties.every((duty) => duty.status === 'completed' || duty.status === 'cancelled')) overallStatus = 'completed';
@@ -185,7 +199,7 @@ async function offerNext(dutyId) {
 
 async function dispatchInitial(bookingId) {
   const duties = await Duty.find({ booking: bookingId }).sort({ legIndex: 1 });
-  const toDispatch = duties.filter((duty) => duty.legIndex === 1 || duty.type === 'air');
+  const toDispatch = duties.filter((duty) => (duty.legIndex === 1 || duty.type === 'air') && duty.status === 'pending' && !duty.offers.some((offer) => offer.outcome === 'pending'));
   await Promise.all(toDispatch.map((duty) => offerNext(duty._id)));
 }
 
@@ -351,7 +365,8 @@ async function cancelBooking(bookingId, user, reason) {
   const booking = await Booking.findById(bookingId);
   if (!booking) return { error: 'Booking not found.', status: 404 };
   if (user.role !== 'admin' && String(booking.rider) !== String(user._id)) return { error: 'You cannot cancel this booking.', status: 403 };
-  booking.status = 'cancelled'; booking.overallStatus = 'cancelled'; booking.cancellationReason = reason; await booking.save();
+  const scheduledBeforeDispatch = booking.type === 'scheduled' && booking.overallStatus === 'scheduled' && !booking.scheduleDispatchLockUntil;
+  booking.status = 'cancelled'; booking.overallStatus = 'cancelled'; booking.scheduleDispatchLockUntil = undefined; booking.cancellationReason = reason; await booking.save();
   const duties = await Duty.find({ booking: bookingId, status: { $nin: ['completed', 'cancelled'] } });
   for (const duty of duties) {
     const prior = duty.toObject();
@@ -359,7 +374,7 @@ async function cancelBooking(bookingId, user, reason) {
     duty.status = 'cancelled'; duty.assignedTo = undefined; duty.dispatchLockUntil = undefined;
     duty.timeline.push({ status: 'cancelled', at: new Date(), by: user._id }); await duty.save();
     if (prior.assignedTo?.kind === 'driver') await Driver.updateOne({ _id: prior.assignedTo.ref, currentDutyId: duty._id }, { $set: { isAvailable: true }, $unset: { currentDutyId: 1 } });
-    if (prior.aircraft) await Fleet.updateOne({ _id: prior.aircraft }, { $set: { status: 'available', 'pilots.$[].status': 'available' } });
+    if (prior.aircraft && !scheduledBeforeDispatch) await Fleet.updateOne({ _id: prior.aircraft }, { $set: { status: 'available', 'pilots.$[].status': 'available' } });
     await emitDutyToParties(prior, 'duty:updated', { ...dutyPayload(prior), status: 'cancelled' });
   }
   const payload = { booking: { _id: booking._id, reference: booking.reference, overallStatus: 'cancelled', status: 'cancelled', cancellationReason: booking.cancellationReason } };
