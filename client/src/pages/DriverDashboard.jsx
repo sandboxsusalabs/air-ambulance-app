@@ -37,6 +37,7 @@ export default function DriverDashboard() {
   const [wakeSupported, setWakeSupported] = useState(false)
   const wakeLock = useRef(null)
   const pollBusy = useRef(false)
+  const locationPermissionDenied = useRef(false)
   const toastTimer = useRef(null)
   const online = Boolean(profile?.isOnline)
   const { unlock, unlocked } = useIncomingAudio(Boolean(incoming))
@@ -66,6 +67,11 @@ export default function DriverDashboard() {
   }, [flashToast])
 
   useEffect(() => { refresh({ initial: true }); const interval = window.setInterval(() => { if (!pollBusy.current) { pollBusy.current = true; refresh().finally(() => { pollBusy.current = false }) } }, 5000); return () => { clearInterval(interval); clearTimeout(toastTimer.current) } }, [refresh])
+
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent('dispatch:native-exit-state', { detail: { activeDuty: Boolean(duty) } }))
+    return () => window.dispatchEvent(new CustomEvent('dispatch:native-exit-state', { detail: { activeDuty: false } }))
+  }, [duty])
 
   const onOffer = useCallback((offer) => {
     setPending((current) => current.some((item) => dutyIdOf(item) === offer.dutyId) ? current : [offer, ...current])
@@ -103,7 +109,9 @@ export default function DriverDashboard() {
   useEffect(() => {
     if (!online) return undefined
     let alive = true
+    locationPermissionDenied.current = false
     const updateLocation = async () => {
+      if (locationPermissionDenied.current) return
       try {
         const position = await getCurrentPosition({ enableHighAccuracy: true, timeout: 10000, maximumAge: 5000 })
         const coords = { lat: position.coords.latitude, lng: position.coords.longitude }
@@ -111,7 +119,11 @@ export default function DriverDashboard() {
         setLocation(coords)
         const { data } = await api.post('/driver/location', coords)
         if (alive) setProfile((current) => current ? { ...current, location: data.driver.location } : current)
-      } catch (error) { if (alive && error.message !== 'Location permission was denied.') flashToast('Location update unavailable. Check location access.', 'error') }
+      } catch (error) {
+        if (!alive) return
+        if (error.message === 'Location permission was denied.') { locationPermissionDenied.current = true; flashToast('Location permission denied. Allow location access in Android settings, then go online again.', 'error') }
+        else flashToast('Location update unavailable. Check location access.', 'error')
+      }
     }
     updateLocation()
     const timer = window.setInterval(updateLocation, 10000)
@@ -146,6 +158,13 @@ export default function DriverDashboard() {
     unlock()
     setOnlineBusy(true)
     try {
+      if (!online) {
+        try { await getCurrentPosition({ enableHighAccuracy: true, timeout: 10000, maximumAge: 5000 }) }
+        catch (error) {
+          if (error.message === 'Location permission was denied.') throw new Error('Location permission denied. Allow location access in Android settings to go online.')
+          throw error
+        }
+      }
       const { data } = await api.post(online ? '/driver/offline' : '/driver/online')
       setProfile((current) => ({ ...current, ...data.driver }))
       if (!online) flashToast('You are online and ready for dispatch.', 'success')

@@ -1,4 +1,5 @@
 import { Check, Copy, ExternalLink, Phone, Radio, ShieldCheck } from 'lucide-react'
+import { Capacitor } from '@capacitor/core'
 import { mapLink } from '../../utils/dispatch'
 
 export function StatusBadge({ status }) {
@@ -12,7 +13,11 @@ export function DutyStepper({ duty, labels }) {
   return <div className="dispatch-stepper" aria-label="Duty progress">{labels.map((step, index) => <div className={`dispatch-step ${index < current ? 'done' : ''} ${index === current ? 'current' : ''}`} key={step.status}><span>{index < current ? <Check size={13} /> : index + 1}</span><small>{step.label}</small></div>)}</div>
 }
 
-export function NavigateLink({ point }) { return <a className="dispatch-secondary-button" href={mapLink(point)} target="_blank" rel="noreferrer"><ExternalLink size={16} /> Navigate</a> }
+export function NavigateLink({ point }) {
+  const href = mapLink(point)
+  const native = Capacitor.isNativePlatform()
+  return <a className="dispatch-secondary-button" href={href} target={native ? undefined : '_blank'} rel={native ? undefined : 'noreferrer'}><ExternalLink size={16} /> Navigate</a>
+}
 
 export function ContactControl({ phone }) {
   const copy = async () => { try { await navigator.clipboard.writeText(phone || ''); } catch { /* Clipboard may require HTTPS or a user gesture. */ } }

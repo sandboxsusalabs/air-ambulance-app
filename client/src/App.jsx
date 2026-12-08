@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { App as CapacitorApp } from '@capacitor/app'
 import { Capacitor } from '@capacitor/core'
@@ -30,23 +30,55 @@ function returnRouteFor(role, returnTo) {
 function Flow() {
   const step = useFlowStore((state) => state.step)
   const goBack = useFlowStore((state) => state.goBack)
+  if (step === 'condition') return <ConditionStep />
+  if (step === 'hospitals') return <HospitalsStepShell />
+  return <div className="flow-journey-shell"><EmergencyPage /><div className="flow-journey-controls"><FlowStepIndicator active="journey" onBack={goBack} /></div></div>
+}
+
+function NativeBackButton() {
+  const location = useLocation()
+  const navigate = useNavigate()
+  const [activeDuty, setActiveDuty] = useState(false)
+  const [confirmExit, setConfirmExit] = useState(false)
+  const stateRef = useRef(null)
+  useEffect(() => { stateRef.current = { activeDuty, confirmExit, location, navigate } }, [activeDuty, confirmExit, location, navigate])
+
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return undefined
     StatusBar.setStyle({ style: Style.Dark }).catch(() => {})
     StatusBar.setBackgroundColor({ color: '#f8fbfd' }).catch(() => {})
     StatusBar.setOverlaysWebView({ overlay: false }).catch(() => {})
+    const handleNativeState = (event) => setActiveDuty(Boolean(event.detail?.activeDuty))
+    window.addEventListener('dispatch:native-exit-state', handleNativeState)
     let listener
+    let disposed = false
     CapacitorApp.addListener('backButton', () => {
-      const state = useFlowStore.getState()
-      if (state.nativeBackHandler?.()) return
-      if (state.step === 'condition') CapacitorApp.exitApp()
-      else state.goBack()
-    }).then((handle) => { listener = handle })
-    return () => { listener?.remove() }
+      const { activeDuty: dutyInProgress, confirmExit: exitDialogOpen, location: currentLocation, navigate: goTo } = stateRef.current
+      if (exitDialogOpen) { setConfirmExit(false); return }
+      const flow = useFlowStore.getState()
+      if (flow.nativeBackHandler?.()) return
+
+      const popupClose = document.querySelector(
+        '.incoming-backdrop .incoming-close, .completion-modal-backdrop .completion-modal-close, .tracking-modal-backdrop .tracking-modal-close, .scheduled-cancel-overlay button[type="button"]',
+      )
+      if (popupClose) { popupClose.click(); return }
+
+      if (window.history.state?.idx > 0 && !['/', '/driver', '/operator', '/admin'].includes(currentLocation.pathname)) {
+        goTo(-1)
+        return
+      }
+      if (currentLocation.pathname === '/' && flow.step !== 'condition') { flow.goBack(); return }
+      if (['/driver', '/operator', '/admin', '/'].includes(currentLocation.pathname)) {
+        if (dutyInProgress) setConfirmExit(true)
+        else CapacitorApp.exitApp()
+        return
+      }
+      goTo('/', { replace: true })
+    }).then((handle) => { if (disposed) handle.remove(); else listener = handle })
+    return () => { disposed = true; window.removeEventListener('dispatch:native-exit-state', handleNativeState); listener?.remove() }
   }, [])
-  if (step === 'condition') return <ConditionStep />
-  if (step === 'hospitals') return <HospitalsStepShell />
-  return <div className="flow-journey-shell"><EmergencyPage /><div className="flow-journey-controls"><FlowStepIndicator active="journey" onBack={goBack} /></div></div>
+
+  return confirmExit ? <div className="native-exit-backdrop" role="presentation"><section className="native-exit-dialog" role="alertdialog" aria-modal="true" aria-labelledby="native-exit-title"><h2 id="native-exit-title">Duty in progress</h2><p>You have an active duty. Exiting now may interrupt dispatch updates.</p><div><button type="button" onClick={() => setConfirmExit(false)}>Stay in app</button><button type="button" onClick={() => CapacitorApp.exitApp()}>Exit app</button></div></section></div> : null
 }
 
 function Welcome() {
@@ -124,5 +156,5 @@ function AuthRedirectHandler() {
 export default function App() {
   const token = useAuthStore((state) => state.token)
   const role = useAuthStore((state) => state.user?.role)
-  return <><AuthRedirectHandler /><Routes><Route path="/" element={token ? role && role !== 'rider' ? <Navigate to={routeFor(role)} replace /> : <Flow /> : <Welcome />} /><Route path="/browse" element={<Flow />} /><Route path="/login" element={<Login />} /><Route path="/my-bookings" element={<ProtectedRole role="rider"><MyBookingsPage /></ProtectedRole>} /><Route path="/track/:bookingId" element={<ProtectedRole role="rider"><ErrorBoundary><LiveTrackingPage /></ErrorBoundary></ProtectedRole>} /><Route path="/driver" element={<ProtectedRole role="driver"><ErrorBoundary><DriverDashboard /></ErrorBoundary></ProtectedRole>} /><Route path="/operator" element={<ProtectedRole role="operator"><ErrorBoundary><OperatorDashboard /></ErrorBoundary></ProtectedRole>} /><Route path="/admin" element={<ProtectedRole role="admin"><ErrorBoundary><AdminDashboard /></ErrorBoundary></ProtectedRole>} /><Route path="*" element={<Navigate to="/" replace />} /></Routes></>
+  return <><NativeBackButton /><AuthRedirectHandler /><Routes><Route path="/" element={token ? role && role !== 'rider' ? <Navigate to={routeFor(role)} replace /> : <Flow /> : <Welcome />} /><Route path="/browse" element={<Flow />} /><Route path="/login" element={<Login />} /><Route path="/my-bookings" element={<ProtectedRole role="rider"><MyBookingsPage /></ProtectedRole>} /><Route path="/track/:bookingId" element={<ProtectedRole role="rider"><ErrorBoundary><LiveTrackingPage /></ErrorBoundary></ProtectedRole>} /><Route path="/driver" element={<ProtectedRole role="driver"><ErrorBoundary><DriverDashboard /></ErrorBoundary></ProtectedRole>} /><Route path="/operator" element={<ProtectedRole role="operator"><ErrorBoundary><OperatorDashboard /></ErrorBoundary></ProtectedRole>} /><Route path="/admin" element={<ProtectedRole role="admin"><ErrorBoundary><AdminDashboard /></ErrorBoundary></ProtectedRole>} /><Route path="*" element={<Navigate to="/" replace />} /></Routes></>
 }

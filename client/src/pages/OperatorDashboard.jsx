@@ -159,6 +159,30 @@ export default function OperatorDashboard() {
 
   const aircraftCount = fleet.length
   const availableCount = fleet.filter((item) => item.status === 'available').length
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent('dispatch:native-exit-state', { detail: { activeDuty: Boolean(activeDuty) } }))
+    return () => window.dispatchEvent(new CustomEvent('dispatch:native-exit-state', { detail: { activeDuty: false } }))
+  }, [activeDuty])
+  useEffect(() => {
+    if (!availableCount) return undefined
+    let alive = true
+    let screenLock
+    const requestLock = async () => {
+      if (!('wakeLock' in navigator) || document.visibilityState !== 'visible') return
+      try {
+        screenLock = await navigator.wakeLock.request('screen')
+        if (!alive) { await screenLock.release(); return }
+        screenLock.addEventListener('release', () => { screenLock = null }, { once: true })
+      } catch { /* Screen wake lock is optional and may be unavailable in a WebView. */ }
+    }
+    requestLock()
+    document.addEventListener('visibilitychange', requestLock)
+    return () => {
+      alive = false
+      document.removeEventListener('visibilitychange', requestLock)
+      screenLock?.release?.().catch?.(() => {})
+    }
+  }, [availableCount])
   const incomingDuty = incoming
   const inFlightDuties = (dashboard?.activeDuties || []).filter((item) => item?.type === 'air' && item?.status === 'in_transit')
   const activeButton = { accepted: 'Crew briefed', en_route_to_pickup: 'Departed', arrived_pickup: 'In flight', patient_onboard: 'In flight', in_transit: 'Landed' }[activeDuty?.status]

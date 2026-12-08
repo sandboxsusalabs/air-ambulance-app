@@ -29,6 +29,7 @@ export default function JourneyFleetSection({ airport, departureAirport, selecte
 
   const types = [...new Set((data?.aircraft || []).map((item) => item.aircraftType).filter(Boolean))].sort()
   const rows = (data?.aircraft || []).filter((item) => (filter === 'all' || (filter === 'mission' ? item.status === 'on_mission' : item.status === 'available')) && (!aircraftType || item.aircraftType === aircraftType))
+  const previewedAircraft = rows.find((item) => item._id === previewId) || (data?.aircraft || []).find((item) => item._id === previewId)
   const summary = data?.summary || airport?.summary || { total: 0, available: 0, onMission: 0, returning: 0, maintenance: 0 }
   const isDeparture = airport?._id === departureAirport?._id
 
@@ -45,23 +46,22 @@ export default function JourneyFleetSection({ airport, departureAirport, selecte
               const route = item.currentRoute
               const previewing = item._id === previewId
               const staff = item.staff || {}
-              const statusReason = item.status === 'on_mission' ? 'Currently on mission' : item.status === 'returning' ? 'Aircraft is returning' : 'Under maintenance'
               return <article key={item._id} className={`journey-fleet-card ${previewing ? 'previewing' : ''} ${item._id === selectedId ? 'selected' : ''} status-${item.status}`} onClick={() => onPreview?.(item)}>
-                <div className="journey-fleet-card-top"><b>{item.tailNumber}</b><span className={`journey-fleet-status ${item.status}`}>{item.status.replace('_', ' ')}</span></div>
+                {!previewing && <><div className="journey-fleet-card-top"><b>{item.tailNumber}</b><span className={`journey-fleet-status ${item.status}`}>{item.status.replace('_', ' ')}</span></div>
                 <small className="journey-fleet-operator">Operated by {item.operator?.companyName || 'Independent operator'}</small>
                 <strong>{item.model}</strong><small>{item.aircraftType}</small>
-                <div className="journey-fleet-facts"><span>{item.capacity} patient capacity</span><span><Users size={12} />{staffLabel(staff)}</span><span>{money(item.pricePerKm)}/km</span></div>
-                {item._id === selectedId && <span className="journey-fleet-selected-badge"><Check size={12} /> Selected</span>}
+                <div className="journey-fleet-facts"><span>{item.capacity} patient capacity</span><span><Users size={12} />{staffLabel(staff)}</span><span>{money(item.pricePerKm)}/km</span></div></>}
                 {previewing && <div className="journey-fleet-details">
-                  <dl><div><dt>Tail number</dt><dd>{item.tailNumber}</dd></div><div><dt>Model</dt><dd>{item.model}</dd></div><div><dt>Type</dt><dd>{item.aircraftType}</dd></div><div><dt>Status</dt><dd>{item.status.replace('_', ' ')}</dd></div><div><dt>Capacity</dt><dd>{item.capacity} patient{item.capacity === 1 ? '' : 's'}</dd></div><div><dt>Cruise speed</dt><dd>{item.cruiseSpeed} km/h</dd></div><div><dt>Price per km</dt><dd>{money(item.pricePerKm)}</dd></div><div><dt>Pilot</dt><dd>{item.pilotName || 'Not listed'}</dd></div><div><dt>Doctors</dt><dd>{staff.doctors || 0}</dd></div><div><dt>Paramedics</dt><dd>{staff.paramedics || 0}</dd></div><div><dt>Nurses</dt><dd>{staff.nurses || 0}</dd></div><div><dt>Last serviced</dt><dd>{item.lastServiced ? new Date(item.lastServiced).toLocaleDateString() : 'Not listed'}</dd></div></dl>
+                  <dl><div><dt>Cruise speed</dt><dd>{item.cruiseSpeed} km/h</dd></div><div><dt>Pilot</dt><dd>{item.pilotName || 'Not listed'}</dd></div><div><dt>Doctors</dt><dd>{staff.doctors || 0}</dd></div><div><dt>Paramedics</dt><dd>{staff.paramedics || 0}</dd></div><div><dt>Nurses</dt><dd>{staff.nurses || 0}</dd></div><div><dt>Last serviced</dt><dd>{item.lastServiced ? new Date(item.lastServiced).toLocaleDateString() : 'Not listed'}</dd></div></dl>
                   <b className="journey-fleet-detail-label">Equipment</b><div className="journey-fleet-equipment">{(item.equipment || []).map((tag) => <i key={tag}>{tag}</i>)}</div>
                   <b className="journey-fleet-detail-label">Facilities</b><div className="journey-fleet-equipment">{(item.facilities || []).map((tag) => <i key={tag}>{tag}</i>)}</div>
                   {item.status === 'on_mission' && route && <p className="journey-fleet-route">Flying {route.from?.code} → {route.to?.code}, ETA {item.eta ? `${Math.round(item.eta)} min` : 'in transit'}</p>}
                   {!available && item.status === 'returning' && route && <p className="journey-fleet-route">Returning {route.from?.code} → {route.to?.code}{item.eta ? `, ETA ${Math.round(item.eta)} min` : ''}</p>}
-                  {available && isDeparture ? <button type="button" className="journey-fleet-select" onClick={(event) => { event.stopPropagation(); onSelect?.(item) }}>{item._id === selectedId ? <><Check size={14} /> Selected aircraft</> : 'Select this aircraft'}</button> : <button type="button" className="journey-fleet-disabled" disabled>{available ? 'Departure airport only' : statusReason}</button>}
                 </div>}
               </article>
-            })}</div>}
-    <small className="journey-fleet-demo">Fleet, prices and times are demo estimates.</small>
+            })}<small className="journey-fleet-demo">Fleet, prices and times are demo estimates.</small></div>}
+    <div className="journey-fleet-action" aria-live="polite">
+      {previewedAircraft ? previewedAircraft._id === selectedId ? <div className="journey-fleet-action-selected"><Check size={17} /><span><b>Selected</b><small>Change aircraft</small></span></div> : <><div className="journey-fleet-action-aircraft"><b>{previewedAircraft.tailNumber}</b><span>{previewedAircraft.model}</span><small>{money(previewedAircraft.pricePerKm)}/km</small></div><button type="button" className="journey-fleet-action-button" disabled={previewedAircraft.status !== 'available' || !isDeparture} onClick={() => onSelect?.(previewedAircraft)}>{previewedAircraft.status !== 'available' ? previewedAircraft.status === 'on_mission' ? 'Currently on mission' : previewedAircraft.status === 'returning' ? 'Returning to base' : 'Under maintenance' : !isDeparture ? 'Departure airport only' : 'Select this aircraft'}</button></> : <p>Tap an aircraft to see details</p>}
+    </div>
   </section>
 }

@@ -9,7 +9,7 @@ let releaseVersion = 0
 export function connectDispatchSocket() {
   const token = useAuthStore.getState().token || ''
   const configuredApi = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '')
-  const socketUrl = import.meta.env.VITE_SOCKET_URL || configuredApi.replace(/\/api$/i, '') || window.location.origin
+  const socketUrl = configuredApi.replace(/\/api$/i, '')
   if (socket && socketToken !== token) {
     socket.disconnect()
     socket = null
