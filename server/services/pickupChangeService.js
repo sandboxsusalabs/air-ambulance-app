@@ -42,7 +42,7 @@ async function estimate(booking, duty, point) {
   const fleet = aircraftId ? await Fleet.findById(aircraftId).lean() : null;
   const airports = booking.mode === 'air' ? await Airport.find().lean() : [];
   const nearest = airports.map((airport) => ({ ...airport, distance: haversineKm(point.lat, point.lng, airport.lat, airport.lng) })).sort((a, b) => a.distance - b.distance)[0] || null;
-  const pricing = require('../../shared/journeyPricing.json');
+  const pricing = require('../config/journeyPricing.json');
   let roadKm = nearest ? nearest.distance : haversineKm(point.lat, point.lng, duty.drop.lat, duty.drop.lng);
   let stage = { distance: round(roadKm), time: round(roadKm / pricing.groundSpeedKmph * 60), cost: Math.round(roadKm * pricing.groundRatePerKm) + pricing.groundBaseFee };
   if (fleet && nearest) {

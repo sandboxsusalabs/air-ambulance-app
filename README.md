@@ -37,6 +37,73 @@ node scripts/leg3-test.js
 
 Set `VITE_API_URL` to the API origin (including `/api` if the deployment does not rewrite API requests), then run `cd client && npm run dev`. The same build supports Vercel and Capacitor Android.
 
+## Deploy
+
+### Render API
+
+- Root directory: `server`
+- Build command: `npm install`
+- Start command: `npm start`
+- Runtime: Node 22 (`NODE_VERSION=22.15.0` in Render; `package.json` requires Node `>=22.12.0 <23`)
+- Health check path: `/api/health` (for example, `https://<render-service>.onrender.com/api/health`)
+
+Set these Render environment variables:
+
+| Variable | Required | Value |
+| --- | --- | --- |
+| `MONGO_URI` | Yes | MongoDB connection string |
+| `JWT_SECRET` | Yes | Long, random signing secret |
+| `ALLOWED_ORIGINS` | Yes for browser access | Comma-separated Vercel site origins, including the production domain and any preview origins that need API access |
+| `PUBLIC_TRACKING_BASE_URL` | Recommended | Public Vercel origin used in shareable tracking links |
+| `PORT` | No | Render provides this automatically |
+| `NODE_ENV` | No | Set to `production` |
+| `DISPATCH_LEAD_MINUTES` | No | Scheduled dispatch lead time in minutes; defaults to 60 |
+| `DEMO_SCHEDULE_TOOLS` | No | Set `true` only to enable demo scheduling controls |
+| `DEMO_BOTS` | No | Set `true` only when demo bot behavior is wanted |
+| `DEMO_OPERATOR_PHONE` | No | Demo operator phone; defaults to `9000000003` |
+| `DEMO_FORCE_OPERATOR` | No | Independent demo first-offer switch; defaults off |
+| `COMPLIANCE_BLOCK_EXPIRED` | No | Optional expired-document dispatch block; defaults off |
+| `TRACKING_LINK_GRACE_HOURS` | No | Tracking-link grace period; defaults to 2 |
+| `NOTIFY_RETENTION_DAYS` | No | Notification retention; defaults to 90 |
+| `TRACKING_STALE_MINUTES` | No | Tracking staleness threshold; defaults to 10 |
+| `TRACKING_SOURCE` | No | Tracking adapter source; defaults to `demo` |
+| `RETENTION_DRY_RUN` | No | Keep `true` for dry-run retention processing |
+| `FARE_GST_RATE` | No | Optional fare GST rate override |
+
+Seed a new database from the `server` directory in this order. Keep `MONGO_URI` set in the shell or Render environment before running these commands:
+
+```sh
+npm run seed
+npm run seed:fare
+npm run seed:hospital
+npm run seed:admin-console
+npm run seed:admin-console-b
+npm run seed:consent
+npm run seed:privacy
+npm run seed:public-data
+npm run seed:feasibility
+npm run seed:operator-portal
+```
+
+### Vercel client
+
+- Root directory: `client`
+- Build command: `npm run build`
+- Output directory: `dist`
+- Install command: `npm install` (the committed lockfile also supports `npm ci`)
+- Framework preset: Vite
+
+Set these Vercel environment variables for Production and any Preview deployment that needs a working API:
+
+| Variable | Value |
+| --- | --- |
+| `VITE_API_URL` | `https://<render-service>.onrender.com/api` |
+| `VITE_SITE_URL` | The canonical public origin, such as `https://<your-domain>` (no trailing slash) |
+
+The client build prerenders `/about`, `/services`, `/coverage`, and `/partners`, then writes `sitemap.xml` and `robots.txt` into `dist`. The existing Vercel SPA rewrite serves application routes while generated static files take precedence. Set the exact deployed Vercel origins in Render's `ALLOWED_ORIGINS`.
+
+Both package lockfiles are committed. Copy the corresponding `.env.example` to a local `.env` for development; examples contain variable names and descriptions only. Do not commit deployment secrets.
+
 
 
 ## New modules (additive only)

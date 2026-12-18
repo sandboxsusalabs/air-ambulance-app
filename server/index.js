@@ -135,10 +135,19 @@ io.on('connection', (socket) => {
   if (socket.data.user.role === 'admin') socket.join('role:admin');
 });
 
-async function startServer() {
-  if (!process.env.JWT_SECRET?.trim()) console.warn('JWT_SECRET is not configured. Authenticated API and Socket.IO sessions cannot be issued or verified. Set JWT_SECRET in the server environment before deployment.');
+let startupPromise;
+function startServer() {
+  if (!startupPromise) startupPromise = startServerOnce();
+  return startupPromise;
+}
+
+async function startServerOnce() {
+  if (!process.env.MONGO_URI?.trim()) throw new Error('MONGO_URI is required. Set it to the MongoDB connection string before starting the server.');
+  if (!process.env.JWT_SECRET?.trim()) throw new Error('JWT_SECRET is required. Set a long random signing secret before starting the server.');
+  for (const name of ['ALLOWED_ORIGINS', 'PUBLIC_TRACKING_BASE_URL']) {
+    if (!process.env[name]?.trim()) console.warn(`${name} is not configured; its built-in fallback will be used.`);
+  }
   try {
-    if (process.env.MONGO_URI) {
       await mongoose.connect(process.env.MONGO_URI);
       console.log("MongoDB connected");
       await dispatch.sweepExpiredOffers();
@@ -169,17 +178,20 @@ async function startServer() {
       await operatorPortal.sweepDocumentExpiry();
       const operatorPortalSweeper = setInterval(() => operatorPortal.sweepDocumentExpiry().catch((error) => console.error('Operator document expiry sweep failed:', error.message)), 24 * 60 * 60 * 1000);
       operatorPortalSweeper.unref();
-    } else {
-      console.warn(
-        "MONGO_URI is not configured. Booking requests will be unavailable.",
-      );
-    }
   } catch (err) {
-    console.error("MongoDB connection error:", err.message);
+    throw new Error(`Server startup failed: ${err.message}`, { cause: err });
   }
-  server.listen(PORT, () => console.log(`Server running on port ${PORT}`));
+  await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(PORT, resolve);
+  });
+  console.log(`Server running on port ${PORT}`);
 }
 
-if (require.main === module) startServer();
+if (require.main === module) startServer().catch((error) => {
+  console.error(error.message);
+  process.exitCode = 1;
+  server.close();
+});
 
 module.exports = { app, server, io, startServer };

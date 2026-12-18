@@ -3,7 +3,7 @@ const Hospital = require('../models/Hospital');
 const Aircraft = require('../models/Aircraft');
 const Fleet = require('../models/Fleet');
 const { haversineKm, round } = require('../utils/geo');
-const pricing = require('../../shared/journeyPricing.json');
+const pricing = require('../config/journeyPricing.json');
 
 async function closestAirport(lat, lng, airportId, excludeId) {
   const airports = await Airport.find().lean();

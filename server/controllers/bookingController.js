@@ -1,7 +1,7 @@
 const mongoose = require('mongoose');
 const Booking = require('../models/Booking');
 const { calculateJourney, calculateJourneyToCoordinates } = require('../services/journeyService');
-const pricing = require('../../shared/journeyPricing.json');
+const pricing = require('../config/journeyPricing.json');
 const Fleet = require('../models/Fleet');
 const Duty = require('../models/Duty');
 const Airport = require('../models/Airport');

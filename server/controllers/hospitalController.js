@@ -2,7 +2,7 @@ const mongoose = require('mongoose');
 const Hospital = require('../models/Hospital');
 const Airport = require('../models/Airport');
 const { haversineKm, round } = require('../utils/geo');
-const pricing = require('../../shared/journeyPricing.json');
+const pricing = require('../config/journeyPricing.json');
 
 function queryCoordinate(value, name, min, max) {
   if (value === undefined || value === '') return null;

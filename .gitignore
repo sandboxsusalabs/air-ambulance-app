@@ -11,6 +11,16 @@ server/node_modules/
 client/.env
 server/.env
 
+# Signing keys and service credentials
+**/*.jks
+**/*.keystore
+**/*.p12
+**/*.pfx
+**/*[Ss]ervice*[Aa]ccount*.json
+
+# Runtime uploads
+**/uploads/
+
 # Build files
 dist/
 build/

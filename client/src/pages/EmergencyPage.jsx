@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowDown, ArrowRight, Check, Clock3, Cross, HeartPulse, MapPin, PhoneCall, Plane, Play, ShieldCheck, Star, Truck, X, AlertTriangle } from 'lucide-react'
-import pricing from '../../../shared/journeyPricing.json'
+import pricing from '../data/journeyPricing.json'
 import EmergencyMap from '../components/EmergencyMap'
 import ConsentBlock from '../components/ConsentBlock'
 import MissionTypeSelect from '../components/MissionTypeSelect'
