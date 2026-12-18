@@ -1,0 +1,4 @@
+const mongoose = require('mongoose');
+const historySchema = new mongoose.Schema({ value: mongoose.Schema.Types.Mixed, reason: String, updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }, updatedAt: { type: Date, default: Date.now } }, { _id: false });
+const schema = new mongoose.Schema({ key: { type: String, required: true, unique: true, trim: true }, value: { type: mongoose.Schema.Types.Mixed, required: true }, type: { type: String, enum: ['number', 'text', 'list'], required: true }, description: { type: String, default: '' }, updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null }, updatedAt: { type: Date, default: Date.now }, history: { type: [historySchema], default: [] } });
+module.exports = mongoose.models.Setting || mongoose.model('Setting', schema);

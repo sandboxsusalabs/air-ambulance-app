@@ -1,0 +1,14 @@
+const mongoose = require('mongoose');
+const pointSchema = new mongoose.Schema({ lat: Number, lng: Number, address: { type: String, maxlength: 300 }, note: { type: String, maxlength: 500 } }, { _id: false });
+const estimateSchema = new mongoose.Schema({ distance: Number, time: Number, groundCost: Number }, { _id: false });
+const schema = new mongoose.Schema({ booking: { type: mongoose.Schema.Types.ObjectId, ref: 'Booking', required: true, index: true }, duty: { type: mongoose.Schema.Types.ObjectId, ref: 'Duty', required: true }, decisionFor: { type: mongoose.Schema.Types.ObjectId, ref: 'LocationChange', index: true }, changedBy: { user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true }, role: { type: String, required: true } }, old: { type: pointSchema, required: true }, new: { type: pointSchema, required: true }, distanceMovedKm: { type: Number, required: true }, reason: { type: String, required: true, maxlength: 500 }, estimatesBefore: estimateSchema, estimatesAfter: estimateSchema, airportBefore: mongoose.Schema.Types.Mixed, airportAfter: mongoose.Schema.Types.Mixed, status: { type: String, enum: ['applied', 'pending_review', 'approved', 'rejected'], required: true }, reviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }, reviewReason: { type: String, maxlength: 500 }, at: { type: Date, default: Date.now } }, { timestamps: false, versionKey: false });
+schema.pre('save', function immutable(next) { if (!this.isNew) return next(new Error('LocationChange records are append-only.')); next(); });
+schema.pre('updateOne', function immutable(next) { next(new Error('LocationChange records are append-only.')); });
+schema.pre('findOneAndUpdate', function immutable(next) { next(new Error('LocationChange records are append-only.')); });
+schema.pre('updateMany', function immutable(next) { next(new Error('LocationChange records are append-only.')); });
+schema.pre('replaceOne', function immutable(next) { next(new Error('LocationChange records are append-only.')); });
+schema.pre('deleteOne', function immutable(next) { next(new Error('LocationChange records are append-only.')); });
+schema.pre('findOneAndDelete', function immutable(next) { next(new Error('LocationChange records are append-only.')); });
+schema.pre('deleteMany', function immutable(next) { next(new Error('LocationChange records are append-only.')); });
+schema.index({ decisionFor: 1 }, { unique: true, sparse: true });
+module.exports = mongoose.models.LocationChange || mongoose.model('LocationChange', schema);

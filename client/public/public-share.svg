@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-labelledby="title desc">
+  <title id="title">AirCare Dispatch</title>
+  <desc id="desc">Medical transfer coordination across air and ground ambulance partners.</desc>
+  <defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#eaf7fb"/><stop offset="1" stop-color="#cfe8f1"/></linearGradient></defs>
+  <rect width="1200" height="630" rx="36" fill="url(#bg)"/><circle cx="950" cy="315" r="190" fill="#fff" opacity=".62"/>
+  <path d="M847 333h204l-37-21-15-35-50 18-19-16-12 25h-52l-22 29z" fill="#18749a"/><path d="M901 385h83" stroke="#18749a" stroke-width="11" stroke-linecap="round" opacity=".38"/>
+  <text x="100" y="280" fill="#17384f" font-family="Arial,sans-serif" font-size="67" font-weight="700">AirCare Dispatch</text>
+  <text x="104" y="350" fill="#416477" font-family="Arial,sans-serif" font-size="30">Medical transfer coordination</text>
+  <text x="104" y="404" fill="#416477" font-family="Arial,sans-serif" font-size="30">with air and ground ambulance partners</text>
+</svg>

@@ -1,0 +1,3 @@
+const mongoose = require('mongoose');
+const schema = new mongoose.Schema({ dataClass: { type: String, required: true, unique: true, trim: true }, retainDays: { type: Number, min: 1, max: 36500, default: null }, action: { type: String, enum: ['anonymise', 'delete'], required: true }, legalHoldAware: { type: Boolean, default: true }, updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null }, history: [{ retainDays: Number, action: String, reason: String, by: mongoose.Schema.Types.ObjectId, at: { type: Date, default: Date.now } }] }, { timestamps: true });
+module.exports = mongoose.models.RetentionPolicy || mongoose.model('RetentionPolicy', schema);

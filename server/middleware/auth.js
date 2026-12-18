@@ -6,7 +6,7 @@ function signToken(user) {
   if (!secret?.trim()) { const error = new Error('JWT_SECRET is not configured.'); error.status = 503; throw error; }
   const encode = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
   const header = encode({ alg: 'HS256', typ: 'JWT' });
-  const payload = encode({ sub: user._id.toString(), role: user.role, iat: Math.floor(Date.now() / 1000), exp: Math.floor(Date.now() / 1000) + 30 * 86400 });
+  const payload = encode({ sub: user._id.toString(), role: user.role, tokenVersion: user.tokenVersion || 0, iat: Math.floor(Date.now() / 1000), exp: Math.floor(Date.now() / 1000) + 30 * 86400 });
   const signature = crypto.createHmac('sha256', secret).update(`${header}.${payload}`).digest('base64url');
   return `${header}.${payload}.${signature}`;
 }
@@ -29,7 +29,9 @@ async function userFromToken(token) {
   if (expected.length !== supplied.length || !crypto.timingSafeEqual(expected, supplied)) return null;
   const claims = JSON.parse(Buffer.from(payload, 'base64url').toString());
   if (!claims.exp || claims.exp <= Date.now() / 1000) return null;
-  return User.findById(claims.sub).select('-__v');
+  const user = await User.findById(claims.sub).select('-__v');
+  if (!user || user.suspended || (user.tokenVersion || 0) !== (claims.tokenVersion || 0)) return null;
+  return user;
 }
 
 const requireRole = (...roles) => (req, res, next) => {

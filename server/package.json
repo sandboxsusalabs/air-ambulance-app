@@ -6,7 +6,14 @@
   "scripts": {
     "start": "node index.js",
     "dev": "nodemon index.js",
-    "seed": "node seed/seed.js"
+    "seed": "node seed/seed.js",
+    "seed:fare": "node seed/fareSeed.js",
+    "seed:hospital": "node seed/hospitalPortalSeed.js",
+    "seed:admin-console": "node seed/adminConsoleSeed.js",
+    "seed:admin-console-b": "node seed/adminConsoleBSeed.js",
+    "seed:consent": "node seed/consentSeed.js",
+    "seed:privacy": "node seed/privacySeed.js",
+    "seed:public-data": "node seed/publicDataSeed.js"
   },
   "keywords": [],
   "author": "",
@@ -17,6 +24,7 @@
     "cors": "^2.8.6",
     "dotenv": "^18.0.10",
     "express": "^5.3.0",
+    "maplibre-gl": "5.6.2",
     "mongoose": "^9.13.1",
     "socket.io": "^4.8.4"
   },

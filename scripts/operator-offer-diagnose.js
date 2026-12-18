@@ -1,0 +1,57 @@
+const path = require('node:path');
+require('../server/node_modules/dotenv').config({ path: path.resolve(__dirname, '../server/.env'), quiet: true });
+const mongoose = require('../server/node_modules/mongoose');
+const Booking = require('../server/models/Booking');
+const Duty = require('../server/models/Duty');
+const AirOperator = require('../server/models/AirOperator');
+const Fleet = require('../server/models/Fleet');
+const Airport = require('../server/models/Airport');
+const User = require('../server/models/User');
+const PartnerOnboarding = require('../server/models/PartnerOnboarding');
+const Setting = require('../server/models/Setting');
+const compliance = require('../server/services/operatorComplianceService');
+const config = require('../server/config/operatorPortal');
+
+async function run() {
+  if (!process.env.MONGO_URI) throw new Error('MONGO_URI is required.');
+  const arg = process.argv[2];
+  if (!arg) throw new Error('Usage: node scripts/operator-offer-diagnose.js <booking-id|latest>');
+  await mongoose.connect(process.env.MONGO_URI);
+  const booking = arg === 'latest' ? await Booking.findOne({ mode: 'air' }).sort({ createdAt: -1 }) : await Booking.findById(arg);
+  if (!booking) throw new Error(`Booking not found: ${arg}`);
+  const duty = await Duty.findOne({ booking: booking._id, type: 'air' }).lean();
+  if (!duty) throw new Error(`Air duty not found for booking ${booking._id}`);
+  const code = duty.pickup?.name?.match(/\(([A-Z]{3})\)/)?.[1];
+  const airport = code ? await Airport.findOne({ code }).select('_id').lean() : null;
+  const selected = duty.aircraft ? await Fleet.findById(duty.aircraft).populate('operator').lean() : null;
+  const existingOffers = duty.offers || [];
+  const demoPhone = (process.env.DEMO_OPERATOR_PHONE || '9000000003').replace(/[\s()-]/g, '');
+  const demoUser = await User.findOne({ phone: demoPhone, role: 'operator' }).select('_id').lean();
+  const demo = demoUser ? await AirOperator.findOne({ users: demoUser._id }).lean() : null;
+  const operators = await AirOperator.find().lean();
+  const setting = await Setting.findOne({ key: 'COMPLIANCE_BLOCK_EXPIRED' }).select('value').lean();
+  const block = setting?.value === true;
+  const firstRecordedOffer = existingOffers[0];
+  const firstOfferUser = firstRecordedOffer?.kind === 'operator' ? await User.findOne({ _id: { $in: await AirOperator.findById(firstRecordedOffer.to).distinct('users') } }).select('demoBot phone').lean() : null;
+  const demoBotAnsweredFirst = Boolean(firstOfferUser?.demoBot);
+  console.log(JSON.stringify({ bookingId: String(booking._id), dutyId: String(duty._id), status: duty.status, selectedAircraft: selected?.tailNumber || null, selectedOperator: selected?.operator?.companyName || null, demoForceOperator: process.env.DEMO_FORCE_OPERATOR === 'true', demoBots: process.env.DEMO_BOTS === 'true', demoBotAnsweredFirst, complianceBlockExpired: block, candidates: await Promise.all(operators.map(async (operator) => {
+    const fleet = await Fleet.find({ operator: operator._id, ...(airport ? { baseAirport: airport._id } : {}) }).lean();
+    const anyOwnAvailable = await Fleet.findOne({ operator: operator._id, status: 'available' }).select('_id tailNumber').lean();
+    const docs = await compliance.complianceDetails({ operator: operator._id, aircraft: null }, config.requiredOperatorDocuments);
+    const onboarding = await PartnerOnboarding.findOne({ type: 'operator', operator: operator._id }).select('status').lean();
+    const related = existingOffers.filter((offer) => String(offer.to) === String(operator._id));
+    const reasons = [];
+    if (selected?.operator && String(selected.operator._id) !== String(operator._id)) reasons.push('selected_aircraft_belongs_to_another_operator');
+    if (operator._id.toString() === demo?._id.toString() && process.env.DEMO_FORCE_OPERATOR !== 'true') reasons.push('demo_forced_operator_rule_is_off');
+    if (onboarding?.status === 'suspended') reasons.push('partner_onboarding_suspended');
+    const expiredBlock = block && await require('../server/services/operatorComplianceService').hasExpiredRequiredDocuments(operator._id, anyOwnAvailable?._id);
+    if (expiredBlock) reasons.push('compliance_block_on_operator_non_compliant');
+    if (demoBotAnsweredFirst && String(operator._id) === String(firstRecordedOffer.to)) reasons.push('a_demo_bot_answered_first');
+    if (airport && !fleet.some((aircraft) => aircraft.status === 'available')) reasons.push('no_available_aircraft_at_departure_airport');
+    const offer = related.at(-1);
+    if (offer) reasons.push(offer.outcome === 'pending' && offer.expiresAt <= new Date() ? 'offer_expired' : offer.outcome === 'pending' ? 'already_offered' : offer.outcome === 'missed' ? 'already_missed' : `previous_outcome_${offer.outcome}`);
+    console.log(`${operator.companyName}: considered=${Boolean(fleet.length || anyOwnAvailable || String(selected?.operator?._id) === String(operator._id) || String(demo?._id) === String(operator._id))} offered=${related.length > 0} outcome=${offer?.outcome || 'none'} reasons=${reasons.length ? reasons.join(',') : 'eligible'} compliance=${docs.status} departureFleet=${fleet.length} anyOwnAvailable=${anyOwnAvailable?.tailNumber || 'none'}`);
+    return { operator: operator.companyName, offered: related.length > 0, outcome: offer?.outcome || 'none', reasons, compliance: docs };
+  })) }, null, 2));
+}
+run().catch((error) => { console.error(error.message); process.exitCode = 1; }).finally(() => mongoose.disconnect());

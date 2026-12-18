@@ -1,0 +1,10 @@
+const router = require('express').Router();
+const { auth, requireRole } = require('../middleware/auth');
+const controller = require('../controllers/hospitalPortalController');
+router.use(auth, requireRole('admin'));
+router.get('/', controller.adminList);
+router.get('/directory', controller.adminDirectory);
+router.post('/', controller.createAccount);
+router.patch('/:id/active', controller.setAccountActive);
+router.patch('/:id/verification', controller.setVerification);
+module.exports = router;

@@ -11,6 +11,15 @@ const dispatch = require('./services/dispatchService');
 
 const app = express();
 
+const publicDataRate = new Map();
+app.use('/api/public', (req, res, next) => {
+  const now = Date.now(), key = req.ip || req.socket?.remoteAddress || 'unknown';
+  for (const [ip, entry] of publicDataRate) if (now - entry.start >= 60000) publicDataRate.delete(ip);
+  const entry = publicDataRate.get(key) || { start: now, count: 0 }; entry.count += 1; publicDataRate.set(key, entry);
+  if (entry.count > 60) return res.status(429).set('Cache-Control', 'no-store').json({ message: 'Too many requests.' });
+  next();
+});
+
 app.use(
   cors({
     origin: (origin, callback) => {
@@ -26,22 +35,60 @@ app.use(
 );
 app.use(express.json({ limit: "1mb" }));
 
+const trackingRate = new Map();
+app.use('/api/public/track', (req, res, next) => {
+  const now = Date.now(), ip = req.ip || 'unknown';
+  for (const [key, value] of trackingRate) if (now - value.start >= 60000) trackingRate.delete(key);
+  const take = (key, cap) => { const item = trackingRate.get(key) || { start: now, count: 0 }; item.count += 1; trackingRate.set(key, item); return item.count <= cap; };
+  if (!take(`global`, 3000) || !take(`ip:${ip}`, 60)) return res.status(429).set('Cache-Control', 'no-store').json({ message: 'Too many requests.' });
+  next();
+});
+app.use('/api', require('./routes/trackingLinkRoutes'));
+app.get('/vendor/maplibre-gl.js', (req, res) => res.sendFile(require('path').join(__dirname, 'node_modules/maplibre-gl/dist/maplibre-gl.js')));
+app.get('/vendor/maplibre-gl.css', (req, res) => res.sendFile(require('path').join(__dirname, 'node_modules/maplibre-gl/dist/maplibre-gl.css')));
+app.get('/t/:token', (req, res) => res.set({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow', 'Referrer-Policy': 'no-referrer' }).sendFile(require('path').join(__dirname, 'public/tracking.html')));
+
 app.get("/api/health", (req, res) => res.json({ ok: true }));
+app.use("/api/auth", require("./routes/authRoutes"));
 
 app.get("/", (req, res) => {
   res.json({ message: "Air Ambulance API is running" });
 });
 
+app.use('/api/notices', require('./routes/noticeRoutes'));
+app.use('/api/notifications', require('./routes/notificationRoutes'));
+app.use('/api/public', require('./routes/publicListingRoutes'));
+app.use('/api/consent', require('./routes/consentRoutes'));
+app.use('/api/admin/consent', require('./routes/adminConsentRoutes'));
+app.use('/api/admin/notices', require('./routes/adminNoticeRoutes'));
+app.use('/api/privacy', require('./routes/privacyRoutes'));
+app.use('/api/admin/privacy', require('./routes/adminPrivacyRoutes'));
+
+app.use("/api/hospitals", require("./routes/hospitalPortalPublicRoutes"));
 app.use("/api/hospitals", require("./routes/hospitalRoutes"));
+app.use("/api/hospital", require("./routes/hospitalPortalRoutes"));
+app.use('/api/hospital/referrals', require('./routes/hospitalReferralRoutes'));
+app.use("/api/admin/hospitals", require("./routes/hospitalPortalAdminRoutes"));
+app.use('/api/admin/console', require('./routes/adminConsoleRoutes'));
+app.use('/api', require('./routes/operatorPortalRoutes'));
+app.use('/api/feasibility', require('./routes/feasibilityRoutes'));
+app.use('/api/referrals', require('./routes/referralRoutes'));
+app.use('/api/mission-types', require('./routes/missionTypeRoutes'));
+app.use('/api/eta', require('./routes/etaRoutes'));
+app.use('/api/admin/eta', require('./routes/adminEtaRoutes'));
+app.use('/api/fare', require('./middleware/denyHospitalFare'));
 app.use("/api/airports", require("./routes/airportRoutes"));
 app.use("/api/fleet", require("./routes/fleetRoutes"));
 app.use("/api/aircraft", require("./routes/aircraftRoutes"));
 app.use("/api/journey", require("./routes/journeyRoutes"));
+app.use('/api/bookings', require('./middleware/denyHospitalBookings'));
 app.use("/api/bookings", require("./routes/bookingRoutes"));
-app.use("/api/auth", require("./routes/authRoutes"));
 app.use('/api/driver', require('./routes/driverRoutes'));
 app.use('/api/operator', require('./routes/operatorRoutes'));
 app.use('/api/duties', require('./routes/dutyRoutes'));
+app.use('/api/quotes', require('./routes/quoteRoutes'));
+require('./routes/fareRoutes').register(app);
+app.use('/api', require('./routes/pickupChangeRoutes'));
 
 app.use((req, res) => res.status(404).json({ message: "Endpoint not found." }));
 
@@ -101,6 +148,27 @@ async function startServer() {
       await scheduling.sweepScheduledBookings();
       const scheduleSweeper = setInterval(() => scheduling.sweepScheduledBookings().catch((error) => console.error('Scheduled booking sweeper failed:', error.message)), 30_000);
       scheduleSweeper.unref();
+      const quotes = require('./services/quoteService');
+      await quotes.sweepExpiredQuotes();
+      const quoteSweeper = setInterval(() => quotes.sweepExpiredQuotes().catch((error) => console.error('Quote sweeper failed:', error.message)), 30_000);
+      quoteSweeper.unref();
+      const referrals = require('./services/referralService');
+      await referrals.expireDue();
+      const referralSweeper = setInterval(() => referrals.expireDue().catch((error) => console.error('Referral expiry sweep failed:', error.message)), require('./config/referrals').expirySweepMs);
+      referralSweeper.unref();
+      const retention = require('./services/retentionService');
+      await retention.dailySweep();
+      const retentionSweeper = setInterval(() => retention.dailySweep().catch((error) => console.error('Retention dry-run sweep failed:', error.message)), require('./config/privacy').sweepIntervalMs);
+      retentionSweeper.unref();
+      const notifications = require('./services/notificationService');
+      const notificationConfig = require('./config/notifications');
+      await notifications.cleanupOldRead().catch((error) => console.error('Notification cleanup failed:', error.message));
+      const notificationSweeper = setInterval(() => notifications.cleanupOldRead().catch((error) => console.error('Notification cleanup failed:', error.message)), notificationConfig.cleanupIntervalMs);
+      notificationSweeper.unref();
+      const operatorPortal = require('./controllers/operatorPortalController');
+      await operatorPortal.sweepDocumentExpiry();
+      const operatorPortalSweeper = setInterval(() => operatorPortal.sweepDocumentExpiry().catch((error) => console.error('Operator document expiry sweep failed:', error.message)), 24 * 60 * 60 * 1000);
+      operatorPortalSweeper.unref();
     } else {
       console.warn(
         "MONGO_URI is not configured. Booking requests will be unavailable.",

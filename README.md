@@ -36,3 +36,154 @@ node scripts/leg3-test.js
 ## Client
 
 Set `VITE_API_URL` to the API origin (including `/api` if the deployment does not rewrite API requests), then run `cd client && npm run dev`. The same build supports Vercel and Capacitor Android.
+
+
+
+## New modules (additive only)
+Rule: existing features are NOT to be changed. That means the current
+booking ("Book now" and "Schedule for later"), dispatch, tracking,
+journey calculation, fleet, popups and all current screens and APIs.
+Only ADD new files, routes, models and screens. If a small hook into
+existing code is unavoidable, keep it minimal and tell me exactly what
+you touched. Works on website and Android app, phones and desktops.
+Customers never see the operator charge or the Aeromed share separately.
+All prices are estimates until the operator confirms a quote.
+
+
+## Hospital portal (new module, additive only)
+New role "hospital". Hospital users only see their own hospital's data.
+They never see fares, quotes or operator commercial data, and only the
+minimum patient information needed for a referral (no phone number, no
+name unless the hospital accepts). Bed availability and referral
+acceptance are two separate things: a bed count is never an admission
+commitment. Every availability value shows who updated it and when, and
+stale data is flagged and never shown as available. Existing features
+(booking, quote flow, dispatch, tracking, fleet, popups, admin
+dashboard, pricing) must not change. Only add new files, routes,
+models and screens. If a tiny hook into existing code is unavoidable,
+keep it to a few lines and tell me exactly what you touched.
+
+
+## Admin console (new module, additive only)
+Admin-only pages under /admin/console. Every admin action (create,
+suspend, change role, verify, edit settings, export) is written to an
+append-only audit log with actor, action, target, reason and time. The
+existing admin pages (/admin, /admin/pricing, /admin/hospitals,
+/admin/referrals), booking, quote, dispatch, tracking, fleet, hospital
+portal and popups must not change behaviour. Only add new files, routes,
+models and screens. Hooks into existing code are allowed ONLY where this
+prompt lists them; keep each to a few lines, wrap in try/catch, and tell
+me exactly what you touched. Admin pages never show patient names or
+phone numbers beyond what the existing admin screens already show.
+
+
+## Consent and privacy (new module, additive only)
+Collect only the minimum data. Consent or lawful authority is recorded
+with the notice version, purpose, who gave it (patient or
+representative and their relationship), time and method. The consent
+record is append-only and tamper-evident (hash chain). In a real
+emergency the requester can use an "emergency authority" option: the
+booking is never blocked, but it is flagged for admin review. Erasure
+means anonymisation of identifying fields, not deleting bookings, audit
+logs or legal-hold records. Notice and terms texts are draft placeholders
+until legal review. The existing booking, quote, dispatch, tracking,
+fleet, referral, admin and pricing behaviour must not change, except for
+the one consent step listed in the prompt. Only add new files, routes,
+models and screens. Hooks into existing code are allowed ONLY where the
+prompt lists them, each a few lines, wrapped in try/catch, and tell me
+exactly what you touched.
+
+
+
+## Booking options (new module, additive only)
+Mission type controls the extra questions and warnings, only enabled
+types are shown, and an unlisted case goes to manual ops review. Pickup
+location changes are recorded with who, when, old and new values, and
+estimates are recalculated; a large change needs admin approval and
+never silently reassigns drivers or aircraft. Pickup ETA is an estimate
+with a breakdown (dispatch preparation, aircraft positioning, ground
+access), a timestamp and assumptions, and never a guarantee. Existing
+booking, quote, dispatch, tracking, fleet, referral, consent, admin and
+pricing behaviour must not change. Only add new files, routes, models
+and screens. Hooks into existing code are allowed ONLY where the prompt
+lists them, each a few lines, wrapped in try/catch, and tell me exactly
+what you touched. Do not touch the incoming duty ring overlay.
+
+
+## Operator portal additions (new module, additive only)
+Operators declare aircraft position and availability; the platform
+records source, time and actor and flags stale data. A position update is
+a declared record, never live tracking, and exact aircraft coordinates
+are never public: only the operator, admin and authorised parties of an
+active mission may see them. Operator documents (permits, insurance,
+crew credentials) are stored privately (MongoDB GridFS, small size
+limit, allow-listed types), are visible only to the owning operator and
+admin reviewers, every view is logged, and expiry dates drive alerts.
+The feasibility checklist records the operator's checks; it does not
+replace the operator's own operational release and, by default, it does
+not block the existing operator flow (gate setting off). Existing
+booking, quote, dispatch ring, tracking, fleet, referral, consent, admin,
+pricing and demo tracking behaviour must not change. Only add new files,
+routes, models and screens. Hooks into existing code are allowed ONLY
+where the prompt lists them, each a few lines, wrapped in try/catch, and
+tell me exactly what you touched. Do not touch the incoming duty ring
+overlay.
+
+
+## Shareable tracking link (new module, additive only)
+A rider can share a read-only tracking link with family. The link needs
+no login. The token is long, random and unguessable; only its hash is
+stored. Links expire, can be revoked at any time, and are limited per
+booking. The public page and API never show patient name, phone,
+diagnosis, driver identity, vehicle numbers, fares, quotes, consent or
+any internal ID, and never put anything sensitive in the URL. Public
+positions are coarse (rounded), clearly labelled "Demo data" while the
+source is simulated or sample, and are never inferred when a position
+is missing or stale. All position data is read through ONE adapter
+(trackingProvider) so a sample or real dataset can replace the demo
+source later without changing the link module. Existing booking, quote,
+dispatch ring, tracking, fleet, referral, consent, admin, pricing,
+operator portal and demo tracking behaviour must not change. Only add
+new files, routes, models and screens. Hooks into existing code are
+allowed ONLY where the prompt lists them, each a few lines, wrapped in
+try/catch, and tell me exactly what you touched. Do not touch the
+incoming duty ring overlay.
+
+## Public website pages (new module, additive only)
+Public pages: /about, /services, /coverage, /partners. They need no
+login, work on the website and in the app, and never redirect a logged-in
+user to a role home. The existing "/" (booking flow) and every existing
+screen stay unchanged. Content rules: no invented numbers, awards,
+testimonials, reviews, logos, "24/7", "fastest", "best" or guarantee
+claims; nothing implies guaranteed dispatch, availability or prices;
+clinical decisions stay with doctors; helicopters are not bookable
+online; partner listing never implies endorsement. Only verified
+partners with explicit listing permission appear publicly, and public
+data never includes tail numbers, positions, fares, quotes, bed counts,
+phone numbers, patient data or internal IDs. All wording lives in one
+content file; unknown facts are left as empty placeholders that hide the
+field (never fake data). Every public page has an emergency notice (call
+108 for a life-threatening emergency). SEO: static prerendered HTML for
+public pages, unique meta, canonical, sitemap, robots, structured data,
+and noindex for every private route. Existing booking, quote, dispatch,
+tracking, fleet, referral, consent, admin, pricing, operator portal and
+tracking-link behaviour must not change. Only add new files, routes,
+models and screens. Hooks into existing code are allowed ONLY where the
+prompt lists them, each a few lines, wrapped in try/catch, and tell me
+exactly what you touched.
+
+
+## Notifications (new module, additive only, in-platform only)
+Notifications exist ONLY inside the platform: a bell with an unread badge,
+an inbox page and in-app toasts. There is NO email, SMS, push, provider,
+queue, retry, preference matrix or escalation. Every process stage creates
+a notification for each party involved so everyone can see how far the
+process has progressed. Content is generic: a booking reference, city
+names and a status, never patient name, diagnosis, phone, driver identity,
+vehicle numbers or fares. Existing booking, quote, dispatch ring, tracking,
+fleet, referral, consent, admin, pricing, operator portal, tracking links
+and public pages must not change, and existing alerts, toasts and badges
+keep working. Only add new files, routes, models and screens. Hooks into
+existing code are allowed ONLY where the prompt lists them, each a few
+lines, wrapped in try/catch, and tell me exactly what you touched. Do not
+change the incoming duty ring overlay.

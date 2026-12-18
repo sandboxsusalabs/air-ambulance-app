@@ -1,0 +1,11 @@
+import { useEffect, useState } from 'react'
+import api from '../services/api'
+import './missionType.css'
+
+export default function MissionTypeSelect({ value, details, onChange, onValidityChange }) {
+  const [types, setTypes] = useState([])
+  useEffect(() => { let active = true; api.get('/mission-types').then(({ data }) => { if (active) setTypes(data.types || []) }).catch(() => {}); return () => { active = false } }, [])
+  const selected = types.find((item) => item.key === value)
+  useEffect(() => { onValidityChange?.(Boolean(selected && (selected.questions || []).every((field) => field.type === 'yesno' ? ['yes', 'no'].includes(details[field.key]) : typeof details[field.key] === 'string' && details[field.key].trim().length > 0 && details[field.key].trim().length <= field.maxLength && (field.type !== 'phone' || /^\+?[0-9][0-9 ()-]{6,18}$/.test(details[field.key].trim()))))) }, [selected, details, onValidityChange])
+  return <section className="mission-type-select" aria-label="Mission type"><h3>What kind of transfer is this?</h3><div className="mission-type-cards">{types.map((item) => <label className={`mission-type-card ${value === item.key ? 'selected' : ''}`} key={item.key}><input type="radio" name="missionType" value={item.key} checked={value === item.key} onChange={() => onChange(item.key, {})} /><span><b>{item.label}</b><small>{item.description}</small></span></label>)}</div>{selected?.questions?.map((field) => <label className="mission-type-field" key={field.key}>{field.label}{field.type === 'yesno' ? <select required value={details[field.key] || ''} onChange={(event) => onChange(value, { ...details, [field.key]: event.target.value })}><option value="">Choose yes or no</option><option value="yes">Yes</option><option value="no">No</option></select> : <input required maxLength={field.maxLength} type={field.type === 'phone' ? 'tel' : 'text'} value={details[field.key] || ''} onChange={(event) => onChange(value, { ...details, [field.key]: event.target.value })} />}</label>)}{selected?.warnings?.map((warning) => <p className="mission-type-warning" role="note" key={warning}>{warning}</p>)}{selected?.needsOpsReview && <p className="mission-type-review">Our team will review this request before dispatch</p>}</section>
+}

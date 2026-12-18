@@ -1,0 +1,7 @@
+const mongoose = require('mongoose');
+const versionSchema = new mongoose.Schema({ fileId: mongoose.Schema.Types.ObjectId, fileName: String, mimeType: String, sizeBytes: Number, sha256: String, scanStatus: String, at: { type: Date, default: Date.now } });
+const schema = new mongoose.Schema({
+  operator: { type: mongoose.Schema.Types.ObjectId, ref: 'AirOperator', required: true, index: true }, aircraft: { type: mongoose.Schema.Types.ObjectId, ref: 'Fleet', default: null, index: true }, crewMember: { type: String, default: '', maxlength: 120 },
+  type: { type: String, enum: ['operating_permit','insurance','airworthiness','medical_crew_credential','other'], required: true, index: true }, title: { type: String, required: true, maxlength: 160 }, number: { type: String, default: '', maxlength: 100 }, issuer: { type: String, default: '', maxlength: 160 }, issuedAt: Date, expiresAt: { type: Date, index: true }, status: { type: String, enum: ['pending_review','approved','rejected','expired'], default: 'pending_review', index: true }, reviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null }, reviewedAt: Date, reviewNote: { type: String, default: '', maxlength: 500 }, file: { fileId: mongoose.Schema.Types.ObjectId, fileName: String, mimeType: String, sizeBytes: Number, sha256: String, scanStatus: String }, uploadedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }, versions: { type: [versionSchema], default: [] },
+}, { timestamps: true });
+module.exports = mongoose.model('OperatorDocument', schema);

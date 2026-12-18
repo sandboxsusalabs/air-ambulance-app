@@ -1,0 +1,15 @@
+const router = require('express').Router();
+const { auth, requireRole } = require('../middleware/auth');
+const controller = require('../controllers/referralController');
+router.use(auth, requireRole('hospital'));
+router.get('/alerts', controller.hospitalAlerts);
+router.patch('/alerts/:id/read', controller.readAlert);
+router.get('/incoming', controller.incoming);
+router.get('/', controller.hospitalInbox);
+router.get('/:id/handover', controller.getHandover);
+router.post('/:id/handover/acknowledge', controller.acknowledgeHandover);
+router.post('/:id/respond', controller.respond);
+router.post('/:id/messages', controller.addMessage);
+router.get('/:id/updates', controller.hospitalUpdates);
+router.get('/:id', controller.hospitalDetail);
+module.exports = router;

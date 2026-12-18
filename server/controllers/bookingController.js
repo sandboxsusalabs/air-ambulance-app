@@ -17,6 +17,9 @@ function validateScheduledFor(value) {
 
 exports.createBooking = async (req, res) => {
   const body = req.body || {};
+  const consentService = require('../services/consentService');
+  const consentExempt = req.user?.role === 'admin' || req.user?.demoBot === true;
+  if (!consentExempt) { const consentCheck = await consentService.validatePayload(body.consent, req.user?._id); if (consentCheck.error) return res.status(400).json({ message: consentCheck.error }); }
   const patient = body.patient;
   if (!patient || typeof patient !== 'object') return res.status(400).json({ message: 'patient details are required.' });
   const { name, age, gender, phone, condition, lat, lng } = patient;
@@ -24,6 +27,9 @@ exports.createBooking = async (req, res) => {
   const pickupTime = patient.pickupTime;
   const emergencyLevel = patient.emergencyLevel;
   const mode = body.mode || 'air';
+  let missionFields;
+  try { missionFields = await require('../config/missionTypes').validateMission(body.missionType, body.missionDetails, { allowMissing: req.user?.role === 'admin' || req.user?.demoBot === true }); }
+  catch (error) { return res.status(error.status || 400).json({ message: error.message }); }
   if (body.type !== undefined && !['instant', 'scheduled'].includes(body.type)) return res.status(400).json({ message: 'type must be instant or scheduled.' });
   const type = body.type === 'scheduled' ? 'scheduled' : 'instant';
   const scheduledFor = type === 'scheduled' ? validateScheduledFor(body.scheduledFor) : undefined;
@@ -81,6 +87,7 @@ exports.createBooking = async (req, res) => {
   }
   const booking = await Booking.create({
     rider: req.user?._id,
+    ...missionFields,
     patient: { name: name.trim(), age: age === undefined || age === '' ? undefined : Number(age), gender: typeof gender === 'string' ? gender.trim().slice(0, 40) : '', phone: phone.trim(), condition: condition.trim(), attendants, pickupTime, emergencyLevel, lat, lng },
     mode,
     type,
@@ -102,6 +109,10 @@ exports.createBooking = async (req, res) => {
     journeyStages,
     totalCost,
   });
+  if (!consentExempt) {
+    try { await consentService.recordConsent(body.consent, { booking: booking._id, bookingRef: booking.reference }, req.user); }
+    catch (error) { console.error('Consent record write failed; rolling back booking:', error.message); await Booking.deleteOne({ _id: booking._id }); return res.status(error.status || 503).json({ message: error.status === 400 ? error.message : 'Consent could not be securely recorded, so the booking was not created. Please try again.' }); }
+  }
   if (fleetAircraft && type === 'instant') {
     const updated = await Fleet.findOneAndUpdate({ _id: fleetAircraft._id, status: 'available' }, { $set: { status: 'on_mission' } }, { new: true });
     if (!updated) {
@@ -151,7 +162,14 @@ exports.createBooking = async (req, res) => {
       console.error('Initial dispatch failed:', error.message);
     }
   }
+  try { await require('../services/referralService').createForBooking(booking._id); }
+  catch (error) { console.error(`Referral creation failed for booking ${booking._id}:`, error.message); }
   const saved = await Booking.findById(booking._id).populate('hospital').populate('aircraft').populate('fleetId');
+  const notificationEventKey = type === 'scheduled' ? 'booking_scheduled' : 'booking_created';
+  const realtime = require('../services/realtimeService');
+  const createdPayload = { booking: saved, notificationEventKey };
+  realtime.emitToUser(saved.rider, 'booking:updated', createdPayload);
+  realtime.emitToAdmins('booking:updated', createdPayload);
   res.status(201).json({ message: 'Booking created.', booking: saved, dispatchLeadMinutes: scheduling.dispatchLeadMinutes, scheduleToolsEnabled: scheduling.demoScheduleToolsEnabled });
 };
 

@@ -1,0 +1,14 @@
+const router = require('express').Router();
+const { auth, requireRole } = require('../middleware/auth');
+const controller = require('../controllers/referralController');
+router.use(auth);
+router.get('/booking/:bookingId', requireRole('rider'), controller.riderStatus);
+router.get('/admin', requireRole('admin'), controller.adminList);
+router.get('/admin/:id/audit', requireRole('admin'), controller.adminAudit);
+router.post('/admin/:id/nudge', requireRole('admin'), controller.nudge);
+router.post('/admin/:id/handover', requireRole('admin'), controller.addHandover);
+router.patch('/admin/:id/cancel', requireRole('admin'), controller.cancelByAdmin);
+router.get('/:id/handover', requireRole('operator', 'admin'), controller.getHandover);
+router.post('/:id/handover', requireRole('operator', 'admin'), controller.addHandover);
+router.post('/:id/messages', requireRole('rider', 'operator', 'admin'), controller.addMessage);
+module.exports = router;

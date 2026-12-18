@@ -2,6 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowDown, ArrowRight, Check, Clock3, Cross, HeartPulse, MapPin, PhoneCall, Plane, Play, ShieldCheck, Star, Truck, X, AlertTriangle } from 'lucide-react'
 import pricing from '../../../shared/journeyPricing.json'
 import EmergencyMap from '../components/EmergencyMap'
+import ConsentBlock from '../components/ConsentBlock'
+import MissionTypeSelect from '../components/MissionTypeSelect'
+import PickupEtaCard from '../components/PickupEtaCard'
 import JourneyFleetSection from '../components/JourneyFleetSection'
 import { getAirports } from '../services/airportService'
 import { getAllHospitals } from '../services/hospitalService'
@@ -142,8 +145,13 @@ export default function EmergencyPage() {
   const [bookingError, setBookingError] = useState('')
   const [bookingResult, setBookingResult] = useState(null)
   const [bookingType, setBookingType] = useState('instant')
+  const [missionType, setMissionType] = useState('')
+  const [missionDetails, setMissionDetails] = useState({})
+  const [missionValid, setMissionValid] = useState(false)
   const [scheduledForInput, setScheduledForInput] = useState(() => localDateTimeAfter(180))
   const [scheduleError, setScheduleError] = useState('')
+  const [consentReady, setConsentReady] = useState(false)
+  const [consentPayload, setConsentPayload] = useState(null)
   const [patientForm, setPatientForm] = useState(() => ({ name: '', age: '', phone: '', notes: '', attendants: '1', pickupTime: localDateTimeAfter(30), emergencyLevel: 'critical' }))
   const locationStarted = useRef(false)
   const restoredJourney = useRef(false)
@@ -151,6 +159,7 @@ export default function EmergencyPage() {
   const calculationId = useRef(0)
   const panelTouchY = useRef(null)
   const fleetDrawerRef = useRef(null)
+  const onConsentChange = useCallback(({ ready, payload }) => { setConsentReady(ready); setConsentPayload(payload) }, [])
 
   const cities = useMemo(() => {
     const cityMap = new Map()
@@ -397,6 +406,7 @@ export default function EmergencyPage() {
 
   const submitBooking = async () => {
     if (!destination || !origin || !journeySummary) return
+    if (!consentReady || !consentPayload) { setBookingError('Please complete the consent step or choose the emergency option before continuing.'); return }
     setBookingLoading(true)
     setBookingError('')
     const bookingMode = journeySummary.mode
@@ -418,8 +428,11 @@ export default function EmergencyPage() {
     const payload = {
       mode: bookingMode,
       type: bookingType,
+      missionType,
+      missionDetails,
       ...(bookingType === 'scheduled' ? { scheduledFor: new Date(scheduledForInput).toISOString() } : {}),
       patient,
+      consent: consentPayload,
       hospitalId: destination._id && !String(destination._id).startsWith('osm-') ? destination._id : undefined,
       hospitalSnapshot: { name: destination.name, type: destination.type || 'specialised', speciality: destination.speciality || '', phone: destination.phone || '', lat: destination.lat, lng: destination.lng },
       ...(bookingMode === 'air' ? {
@@ -441,6 +454,38 @@ export default function EmergencyPage() {
       else setBookingResult({ id: bookingId, reference: data.booking?.reference, status: data.booking?.status || 'requested' })
     } catch (error) {
       setBookingError(error.userMessage || 'We could not send the request. Please call 108 for emergency assistance.')
+    } finally { setBookingLoading(false) }
+  }
+
+  const requestQuote = async () => {
+    if (!destination || !origin || !journeySummary || journeySummary.mode !== 'air' || bookingType !== 'instant') return
+    if (!selectedAircraftId) { setBookingError('Choose an aircraft before requesting an operator quote.'); setBookingOpen(false); openFleetDrawer(airportPairSelected[0]); return }
+    if (!consentReady || !consentPayload) { setBookingError('Please complete the consent step or choose the emergency option before continuing.'); return }
+    setBookingLoading(true)
+    setBookingError('')
+    const patient = {
+      ...patientForm,
+      condition: patientForm.notes || flowCondition || destination.speciality || 'Medical transfer',
+      age: Number(patientForm.age),
+      attendants: Number(patientForm.attendants),
+      pickupTime: new Date(patientForm.pickupTime).toISOString(),
+      lat: origin.lat,
+      lng: origin.lng,
+    }
+    const payload = {
+      mode: 'air', type: 'instant', patient, consent: consentPayload, missionType, missionDetails,
+      hospitalId: destination._id && !String(destination._id).startsWith('osm-') ? destination._id : undefined,
+      hospitalSnapshot: { name: destination.name, type: destination.type || 'specialised', speciality: destination.speciality || '', phone: destination.phone || '', lat: destination.lat, lng: destination.lng },
+      aircraftId: selectedAircraftId, fleetId: selectedAircraftId,
+      departureAirportId: airportPairSelected[0]?._id, arrivalAirportId: airportPairSelected[1]?._id,
+    }
+    try {
+      const { data } = await api.post('/quotes/requests', payload)
+      setBookingOpen(false)
+      if (data.quotes?.[0]?._id) navigate(`/quote/${data.quotes[0]._id}`)
+      else setBookingError('The quote request was received, but its quote page is not available yet. Find it in My bookings.')
+    } catch (error) {
+      setBookingError(error.userMessage || 'We could not send the quote request. Please try again.')
     } finally { setBookingLoading(false) }
   }
 
@@ -472,6 +517,7 @@ export default function EmergencyPage() {
         <span><b>AirAmbulance</b><small>JOURNEY OVERVIEW</small></span>
       </a>
       <Link className="journey-my-bookings" to="/my-bookings">My bookings</Link>
+      <Link className="journey-my-bookings privacy-center-link" to="/privacy-center">Privacy center</Link>
     </header>
 
     <div className={`journey-map-legend${legendOpen ? ' open' : ''}`}>
@@ -530,6 +576,7 @@ export default function EmergencyPage() {
         <div><small>TOTAL DISTANCE</small><b>{formatDistance(journeySummary.totalDistance)}</b></div>
         <div><small>TOTAL TIME</small><b>{formatDuration(journeySummary.totalTime)}</b></div>
       </div>
+      {journeySummary.mode === 'air' && origin && <PickupEtaCard payload={{ lat: origin.lat, lng: origin.lng, departureAirportId: airportPairSelected[0]?._id, aircraftId: selectedAircraftId || undefined, patientToAirportMinutes: stages[0]?.time }} />}
       {journeySummary.mode === 'air' && <div className="journey-aircraft-row"><span className="aircraft-picker-icon"><Plane size={16} /></span><div>{selectedAircraft ? <><b>{selectedAircraft.tailNumber || selectedAircraft.name}</b><small>{selectedAircraft.model} · {selectedAircraft.type} · {formatMoney(selectedAircraft.pricePerKm)}/km</small></> : <><b>No aircraft selected</b><small>Estimated with cheapest available{estimateAircraft ? ` · ${estimateAircraft.tailNumber || estimateAircraft.name}` : ''}</small></>}</div><button type="button" onClick={() => openFleetDrawer(airportPairSelected[0])}>{selectedAircraft ? 'Change' : 'Choose aircraft'}</button></div>}
       <div className="journey-mode-split"><div className="journey-split-labels"><span><i className="split-ground" />Ground {formatDistance(journeySummary.groundDistance)}</span>{journeySummary.airDistance > 0 && <span><i className="split-air" />Air {formatDistance(journeySummary.airDistance)}</span>}</div><div className="journey-split-track"><i style={{ width: `${groundDistanceShare}%` }} /><b style={{ width: `${100 - groundDistanceShare}%` }} /></div></div>
 
@@ -569,7 +616,7 @@ export default function EmergencyPage() {
           <div className="journey-status-tracker">{bookingStatuses.map((status, index) => <div key={status} className={index === 0 ? 'current' : ''}><i>{index === 0 ? <Check size={12} /> : index + 1}</i><span>{status}</span></div>)}</div>
           <a href="tel:108" className="journey-confirmation-call"><PhoneCall size={17} />Emergency: call 108</a>
           <button className="journey-done-button" type="button" onClick={() => { setBookingOpen(false); setBookingResult(null) }}>Back to journey</button>
-        </div> : bookingStep === 'review' ? <div className="journey-booking-review"><span className="journey-eyebrow">REVIEW REQUEST</span><h2>{bookingType === 'scheduled' ? 'Review scheduled booking' : 'Confirm the transfer'}</h2><p>{patientForm.name}, age {patientForm.age} · {patientForm.phone}</p><p>{destination?.name} · {journeySummary?.mode === 'air' ? `${selectedAircraft?.tailNumber} · ${selectedAircraft?.model}` : 'Ground ambulance'}</p><p>{patientForm.attendants} attendant(s) · {patientForm.emergencyLevel} · {formatMoney(journeySummary?.costs.total)}</p>{bookingType === 'scheduled' && <><p><b>Scheduled for {new Date(scheduledForInput).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</b></p><p>Ambulances will be assigned about 60 minutes before pickup. Prices are estimates.</p></>}<p>{patientForm.notes || flowCondition || destination?.speciality}</p>{bookingError && <div className="journey-form-error" role="alert">{bookingError}{bookingError.toLowerCase().includes('authentication') && <> <Link to="/login" state={{ role: 'rider', returnTo: location.pathname }} onClick={() => { try { window.sessionStorage.setItem('dispatch_booking_intent', JSON.stringify({ patientForm, selectedAircraftId, bookingStep, bookingType, scheduledForInput })) } catch { /* The planner retains its current in-memory state where available. */ } }}>Sign in to request this booking</Link></>}</div>}<button className="journey-submit-booking" type="button" disabled={bookingLoading} onClick={submitBooking}>{bookingLoading ? 'Sending request…' : bookingType === 'scheduled' ? 'Confirm scheduled booking' : 'Confirm & request ambulance'}<ArrowRight size={16} /></button><button className="journey-review-back" type="button" onClick={() => setBookingStep('form')}>Back to patient details</button><small className="journey-privacy-note">Fleet, prices and times are demo estimates.</small></div> : <>
+        </div> : bookingStep === 'review' ? <div className="journey-booking-review"><span className="journey-eyebrow">REVIEW REQUEST</span><h2>{bookingType === 'scheduled' ? 'Review scheduled booking' : 'Confirm the transfer'}</h2><p>{patientForm.name}, age {patientForm.age} · {patientForm.phone}</p><p>{destination?.name} · {journeySummary?.mode === 'air' ? `${selectedAircraft?.tailNumber} · ${selectedAircraft?.model}` : 'Ground ambulance'}</p><p>{patientForm.attendants} attendant(s) · {patientForm.emergencyLevel} · {formatMoney(journeySummary?.costs.total)}</p>{bookingType === 'scheduled' && <><p><b>Scheduled for {new Date(scheduledForInput).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</b></p><p>Ambulances will be assigned about 60 minutes before pickup. Prices are estimates.</p></>}<p>{patientForm.notes || flowCondition || destination?.speciality}</p><MissionTypeSelect value={missionType} details={missionDetails} onChange={(key, fields) => { setMissionType(key); setMissionDetails(fields) }} onValidityChange={setMissionValid} />{!missionValid && <p className="journey-form-error" role="status">Choose a mission type and complete its required fields before continuing.</p>}<ConsentBlock onChange={onConsentChange} />{bookingError && <div className="journey-form-error" role="alert">{bookingError}{bookingError.toLowerCase().includes('authentication') && <> <Link to="/login" state={{ role: 'rider', returnTo: location.pathname }} onClick={() => { try { window.sessionStorage.setItem('dispatch_booking_intent', JSON.stringify({ patientForm, selectedAircraftId, bookingStep, bookingType, scheduledForInput })) } catch { /* The planner retains its current in-memory state where available. */ } }}>Sign in to request this booking</Link></>}</div>}<button className="journey-submit-booking" type="button" disabled={bookingLoading || !consentReady || !missionValid} onClick={submitBooking}>{bookingLoading ? 'Sending request…' : bookingType === 'scheduled' ? 'Confirm scheduled booking' : 'Confirm & request ambulance'}<ArrowRight size={16} /></button><button className="journey-review-back" type="button" onClick={() => setBookingStep('form')}>Back to patient details</button>{journeySummary?.mode === 'air' && bookingType === 'instant' && <div className="journey-quote-option"><button type="button" disabled={bookingLoading || !consentReady || !missionValid} onClick={requestQuote}>Request a quote instead</button><small>An operator will confirm aircraft, crew and price before you pay or the mission is dispatched.</small></div>}<small className="journey-privacy-note">Fleet, prices and times are demo estimates.</small></div> : <>
           <span className="journey-eyebrow">AIRAMBULANCE EMERGENCY RESPONSE</span><h2>Request an ambulance</h2><p className="journey-modal-summary">{destination?.name} · {journeySummary?.mode === 'air' ? `Air ambulance · ${selectedAircraft?.tailNumber || selectedAircraft?.name || ''} · ${formatMoney(selectedAircraft?.pricePerKm)}/km` : 'Ground ambulance'}</p>
           <form className="journey-booking-form" onFocusCapture={(event) => { const field = event.target; if (field.matches('input, textarea, select')) window.setTimeout(() => { if (field.isConnected) field.scrollIntoView({ block: 'center', behavior: 'smooth' }) }, 250) }} onSubmit={(event) => { event.preventDefault(); setBookingError(''); if (bookingType === 'scheduled') { const at = new Date(scheduledForInput).getTime(); if (!Number.isFinite(at) || at < Date.now() + 2 * 60 * 60 * 1000 || at > Date.now() + 30 * 24 * 60 * 60 * 1000) { setScheduleError('Choose a time at least 2 hours and no more than 30 days from now.'); return } }; setScheduleError(''); setBookingStep('review') }}>
             <fieldset className="schedule-choice"><legend>When do you need the ambulance?</legend><label><input type="radio" name="bookingType" checked={bookingType === 'instant'} onChange={() => { setBookingType('instant'); setScheduleError('') }} />Book now</label><label><input type="radio" name="bookingType" checked={bookingType === 'scheduled'} onChange={() => { setBookingType('scheduled'); setScheduleError('') }} />Schedule for later</label></fieldset>

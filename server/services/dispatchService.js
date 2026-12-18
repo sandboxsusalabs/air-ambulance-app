@@ -8,6 +8,11 @@ const Fleet = require('../models/Fleet');
 const Airport = require('../models/Airport');
 const User = require('../models/User');
 const realtime = require('./realtimeService');
+const { isPartnerSuspended } = require('./partnerStatusService');
+const { getSetting } = require('./settingService');
+const { hasExpiredRequiredDocuments } = require('./operatorComplianceService');
+const FeasibilityCheck = require('../models/FeasibilityCheck');
+async function expiredComplianceBlock(operatorId, aircraftId) { try { return (await getSetting('COMPLIANCE_BLOCK_EXPIRED', false)) === true && await hasExpiredRequiredDocuments(operatorId, aircraftId); } catch (error) { console.warn('Optional compliance check skipped:', error.message); return false; } }
 
 const activeStatuses = ['accepted', 'en_route_to_pickup', 'arrived_pickup', 'patient_onboard', 'in_transit'];
 const transitions = { accepted: ['en_route_to_pickup'], en_route_to_pickup: ['arrived_pickup'], arrived_pickup: ['patient_onboard'], patient_onboard: ['in_transit'], in_transit: ['completed'] };
@@ -44,9 +49,19 @@ async function groundCandidates(duty) {
 async function airCandidates(duty) {
   const excluded = currentRoundOffers(duty).filter((offer) => offer.kind === 'operator').map((offer) => String(offer.to));
   const currentFleet = duty.aircraft ? await Fleet.findById(duty.aircraft).populate('operator').lean() : null;
+  const demoPhone = (process.env.DEMO_OPERATOR_PHONE || '9000000003').replace(/[\s()-]/g, '');
+  const forceDemo = process.env.DEMO_FORCE_OPERATOR === 'true';
+  if (forceDemo && demoPhone) {
+    const demoUser = await User.findOne({ phone: demoPhone, role: 'operator' }).select('_id').lean();
+    const demoOperator = demoUser ? await AirOperator.findOne({ users: demoUser._id }).lean() : null;
+    if (demoOperator && !excluded.includes(String(demoOperator._id)) && !await isPartnerSuspended('operator', demoOperator._id)) {
+      const ownAircraft = await Fleet.findOne({ operator: demoOperator._id, status: 'available' }).sort({ tailNumber: 1 }).lean();
+      if (ownAircraft && !await expiredComplianceBlock(demoOperator._id, ownAircraft._id)) return [{ operator: demoOperator, aircraft: ownAircraft, forcedDemo: true }];
+    }
+  }
   const candidates = [];
   if (currentFleet?.operator && !excluded.includes(String(currentFleet.operator._id))) {
-    candidates.push({ operator: currentFleet.operator, aircraft: currentFleet });
+    try { if (!await isPartnerSuspended('operator', currentFleet.operator._id) && !await expiredComplianceBlock(currentFleet.operator._id, currentFleet._id)) candidates.push({ operator: currentFleet.operator, aircraft: currentFleet }); } catch (error) { console.warn('Partner suspension check skipped:', error.message); candidates.push({ operator: currentFleet.operator, aircraft: currentFleet }); }
   }
   const departureCode = pointAirportCode(duty.pickup);
   const airport = departureCode ? await Airport.findOne({ code: departureCode }).select('_id').lean() : null;
@@ -56,15 +71,18 @@ async function airCandidates(duty) {
   for (const aircraft of alternatives) {
     const operator = aircraft.operator;
     if (!operator || seen.has(String(operator._id))) continue;
+    if (await expiredComplianceBlock(operator._id, aircraft._id)) continue;
+    try { if (await isPartnerSuspended('operator', operator._id)) continue; } catch (error) { console.warn('Partner suspension check skipped:', error.message); }
     seen.add(String(operator._id));
     candidates.push({ operator, aircraft });
   }
-  const demoPhone = (process.env.DEMO_OPERATOR_PHONE || '9000000003').replace(/[\s()-]/g, '');
-  if (demoPhone) {
+  if (process.env.DEMO_BOTS === 'true' && demoPhone && !forceDemo) {
     const demoUser = await User.findOne({ phone: demoPhone }).select('_id').lean();
     const demoOperator = demoUser ? await AirOperator.findOne({ users: demoUser._id }).lean() : null;
     const demoAircraft = airport && demoOperator ? await Fleet.findOne({ baseAirport: airport._id, operator: demoOperator._id, status: 'available' }).sort({ tailNumber: 1 }).lean() : null;
-    if (demoOperator && demoAircraft && !excluded.includes(String(demoOperator._id))) {
+    let demoSuspended = false; try { demoSuspended = demoOperator ? await isPartnerSuspended('operator', demoOperator._id) : false; } catch (error) { console.warn('Partner suspension check skipped:', error.message); }
+    const demoExpired = demoOperator && demoAircraft ? await expiredComplianceBlock(demoOperator._id, demoAircraft._id) : false;
+    if (demoOperator && demoAircraft && !demoSuspended && !demoExpired && !excluded.includes(String(demoOperator._id))) {
       for (let index = candidates.length - 1; index >= 0; index -= 1) {
         if (String(candidates[index].operator._id) === String(demoOperator._id)) candidates.splice(index, 1);
       }
@@ -156,7 +174,7 @@ async function offerNext(dutyId) {
     return unassigned;
   }
 
-  const candidates = duty.type === 'ground' ? (await groundCandidates(duty)).map((driver) => ({ target: driver._id, kind: 'driver' })) : (await airCandidates(duty)).map(({ operator, aircraft }) => ({ target: operator._id, kind: 'operator', aircraft }));
+  const candidates = duty.type === 'ground' ? (await groundCandidates(duty)).map((driver) => ({ target: driver._id, kind: 'driver' })) : (await airCandidates(duty)).map(({ operator, aircraft, forcedDemo: forced }) => ({ target: operator._id, kind: 'operator', aircraft, forcedDemo: forced }));
   if (!candidates.length) {
     const previousAircraft = duty.type === 'air' ? duty.aircraft : null;
     const unassigned = await Duty.findOneAndUpdate({ _id: duty._id, dispatchLockUntil: lockUntil }, { $set: { status: 'unassigned' }, $unset: { dispatchLockUntil: 1 }, $push: { timeline: { status: 'unassigned', at: now } } }, { new: true });
@@ -170,6 +188,7 @@ async function offerNext(dutyId) {
   }
 
   const candidate = candidates[0];
+  const forcedDemo = Boolean(candidate.forcedDemo);
   let offerAircraft = candidate.aircraft?._id;
   if (duty.type === 'air' && offerAircraft && String(offerAircraft) !== String(duty.aircraft)) {
     const reserved = await Fleet.findOneAndUpdate({ _id: offerAircraft, status: 'available' }, { $set: { status: 'on_mission' } }, { new: true });
@@ -183,7 +202,7 @@ async function offerNext(dutyId) {
   const expiresAt = new Date(Date.now() + config.offerTimeoutMs[duty.type]);
   const updated = await Duty.findOneAndUpdate({ _id: duty._id, dispatchLockUntil: lockUntil, status: { $in: ['pending', 'offered'] } }, {
     $set: { status: 'offered', ...(offerAircraft ? { aircraft: offerAircraft } : {}) }, $unset: { dispatchLockUntil: 1 },
-    $push: { offers: { to: candidate.target, kind: candidate.kind, ...(offerAircraft ? { aircraft: offerAircraft } : {}), offeredAt: now, expiresAt, outcome: 'pending' }, timeline: { status: 'offered', at: now } },
+    $push: { offers: { to: candidate.target, kind: candidate.kind, ...(offerAircraft ? { aircraft: offerAircraft } : {}), ...(forcedDemo ? { forcedDemo: true } : {}), offeredAt: now, expiresAt, outcome: 'pending' }, timeline: { status: 'offered', at: now } },
   }, { new: true });
   if (!updated) {
     if (duty.type === 'air' && offerAircraft && String(offerAircraft) !== String(duty.aircraft)) await Fleet.updateOne({ _id: offerAircraft, status: 'on_mission' }, { $set: { status: 'available' } });
@@ -302,7 +321,7 @@ async function acceptOperator(dutyId, user, { aircraftId, pilotId }) {
   const offer = found.pending;
   if (!mongoose.isValidObjectId(aircraftId) || !mongoose.isValidObjectId(pilotId) || !offer.aircraft) return { error: 'Select an available aircraft and pilot.', status: 400 };
   const offeredFleet = await Fleet.findById(offer.aircraft).select('baseAirport').lean();
-  const fleet = await Fleet.findOne({ _id: aircraftId, operator: found.candidate._id, baseAirport: offeredFleet?.baseAirport, pilots: { $elemMatch: { _id: pilotId, status: 'available' } }, status: { $in: ['available', 'on_mission'] } });
+  const fleet = await Fleet.findOne({ _id: aircraftId, operator: found.candidate._id, ...(!offer.forcedDemo ? { baseAirport: offeredFleet?.baseAirport } : {}), pilots: { $elemMatch: { _id: pilotId, status: 'available' } }, status: { $in: ['available', 'on_mission'] } });
   if (!fleet) return { error: 'The selected aircraft or pilot is no longer available.', status: 409 };
   const pilot = fleet.pilots.id(pilotId);
   const previousFleetStatus = fleet.status;
@@ -321,6 +340,7 @@ async function acceptOperator(dutyId, user, { aircraftId, pilotId }) {
   await Booking.updateOne({ _id: duty.booking }, { $set: { fleetId: claimed._id, tailNumber: claimed.tailNumber, aircraftChanged: Boolean(booking?.originalFleetId && String(booking.originalFleetId) !== String(claimed._id)) } });
   await emitDutyToParties(duty, 'duty:updated', dutyPayload(duty));
   await calculateBookingStatus(duty.booking);
+  try { require('./feasibilityService').createForDuty(duty).catch((error) => console.warn('Feasibility checklist creation skipped:', error.message)); } catch (error) { console.warn('Feasibility checklist creation skipped:', error.message); }
   return { duty };
 }
 
@@ -334,6 +354,15 @@ async function updateDutyStatus(dutyId, user, status) {
     const kind = duty.type === 'ground' ? 'driver' : 'operator';
     const profile = kind === 'driver' ? await Driver.findOne({ user: user._id }).select('_id').lean() : await AirOperator.findOne({ users: user._id }).select('_id').lean();
     if (!profile || duty.assignedTo?.kind !== kind || String(duty.assignedTo.ref) !== String(profile._id)) return { error: 'You are not assigned to this duty.', status: 403 };
+  }
+  if (duty.type === 'air' && ['en_route_to_pickup', 'in_transit'].includes(status)) {
+    try {
+      const gateSetting = await getSetting('FEASIBILITY_GATE', 'false');
+      if (gateSetting === true || gateSetting === 'true') {
+        const cleared = await FeasibilityCheck.exists({ booking: duty.booking, airDuty: duty._id, operator: duty.assignedTo.ref, overall: 'cleared' });
+        if (!cleared) return { error: 'Operational feasibility must be marked cleared before this flight status can advance.', status: 409 };
+      }
+    } catch (error) { console.warn('FEASIBILITY_GATE check skipped:', error.message); }
   }
   const updated = await Duty.findOneAndUpdate({ _id: dutyId, status: duty.status, assignedTo: duty.assignedTo }, { $set: { status }, $push: { timeline: { status, at: new Date(), by: user._id } } }, { new: true });
   if (!updated) return { error: 'Duty no longer available', status: 409 };
@@ -426,4 +455,4 @@ async function listPendingForOperator(user) {
   return Duty.find({ type: 'air', status: 'offered', offers: { $elemMatch: { to: operator._id, kind: 'operator', outcome: 'pending', expiresAt: { $gt: new Date() } } } }).populate('booking').populate('aircraft').sort({ updatedAt: -1 });
 }
 
-module.exports = { dispatchInitial, offerNext, manualDispatchLeg3, finishOffer, acceptDriver, acceptOperator, updateDutyStatus, cancelBooking, retryUnassignedDuty, sweepExpiredOffers, listPendingForDriver, listActiveForDriver, listPendingForOperator, calculateBookingStatus };
+module.exports = { dispatchInitial, offerNext, airCandidates, manualDispatchLeg3, finishOffer, acceptDriver, acceptOperator, updateDutyStatus, cancelBooking, retryUnassignedDuty, sweepExpiredOffers, listPendingForDriver, listActiveForDriver, listPendingForOperator, calculateBookingStatus };

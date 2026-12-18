@@ -1,0 +1,24 @@
+const router = require('express').Router();
+const { auth, requireRole } = require('../middleware/auth');
+const controller = require('../controllers/operatorPortalController');
+function rateLimit(req, res, next) { const now = Date.now(); req.app.locals.operatorPortalHits ||= new Map(); const map = req.app.locals.operatorPortalHits; const key = String(req.user._id); const hits = (map.get(key) || []).filter((t) => now - t < 60000); if (hits.length >= 20) return res.status(429).json({ message: 'Too many requests. Try again shortly.' }); hits.push(now); map.set(key, hits); next(); }
+const protectedFor = (...roles) => [auth, rateLimit, requireRole(...roles)];
+router.get('/operator-portal/download/:token', ...protectedFor('operator', 'admin'), controller.downloadFile);
+router.get('/operator/positions', ...protectedFor('operator'), controller.listPositions);
+router.post('/operator/fleet/positions/base', ...protectedFor('operator'), controller.bulkBase);
+router.get('/operator/fleet/positions', ...protectedFor('operator'), controller.listPositions);
+router.post('/operator/fleet/:id/position', ...protectedFor('operator'), controller.updatePosition);
+router.get('/operator/fleet/:id/positions', ...protectedFor('operator'), controller.positionHistory);
+router.get('/operator/documents', ...protectedFor('operator'), controller.operatorDocuments);
+router.get('/operator/compliance', ...protectedFor('operator'), controller.operatorCompliance);
+router.post('/operator/documents', ...protectedFor('operator'), controller.uploadDocument);
+router.put('/operator/documents/:id/file', ...protectedFor('operator'), controller.replaceDocument);
+router.get('/operator/documents/:id/download-link', ...protectedFor('operator'), controller.downloadLink);
+router.get('/admin/positions', ...protectedFor('admin'), controller.adminPositions);
+router.get('/admin/positions/:id/history', ...protectedFor('admin'), controller.adminPositionHistory);
+router.get('/admin/compliance', ...protectedFor('admin'), controller.adminCompliance);
+router.get('/admin/documents', ...protectedFor('admin'), controller.adminDocuments);
+router.get('/admin/documents/:id', ...protectedFor('admin'), controller.documentDetail);
+router.get('/admin/documents/:id/download-link', ...protectedFor('admin'), controller.adminDownloadLink);
+router.post('/admin/documents/:id/:action', ...protectedFor('admin'), controller.reviewDocument);
+module.exports = router;

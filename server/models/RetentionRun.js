@@ -1,0 +1,3 @@
+const mongoose = require('mongoose');
+const schema = new mongoose.Schema({ runKey: { type: String, unique: true, sparse: true }, mode: { type: String, enum: ['dry_run', 'applied'], required: true }, status: { type: String, enum: ['running', 'completed', 'failed'], default: 'running' }, startedAt: { type: Date, default: Date.now }, completedAt: Date, counts: { type: mongoose.Schema.Types.Mixed, default: {} }, reason: { type: String, default: '' }, error: { type: String, default: '' }, actor: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null } }, { timestamps: true });
+module.exports = mongoose.models.RetentionRun || mongoose.model('RetentionRun', schema);

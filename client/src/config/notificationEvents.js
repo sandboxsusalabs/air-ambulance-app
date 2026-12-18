@@ -1,0 +1,3 @@
+export const events = Object.fromEntries([
+  'booking_created', 'booking_scheduled', 'dispatch_started', 'driver_assigned', 'en_route_to_pickup', 'arrived_pickup', 'patient_onboard', 'air_duty_accepted', 'crew_briefed', 'departed', 'in_flight', 'landed', 'leg3_assigned', 'leg3_en_route', 'leg3_arrived', 'journey_completed', 'booking_cancelled', 'duty_unassigned', 'quote_requested', 'quote_sent', 'quote_revised', 'quote_accepted', 'quote_declined', 'quote_expired', 'referral_sent', 'referral_accepted', 'referral_declined', 'referral_more_info', 'referral_cancelled', 'pickup_change_pending', 'pickup_change_applied', 'pickup_change_rejected', 'feasibility_not_cleared',
+].map((key) => [key, key]))

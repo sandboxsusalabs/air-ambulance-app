@@ -4,7 +4,8 @@ const AirOperator = require('../models/AirOperator');
 const Airport = require('../models/Airport');
 const Fleet = require('../models/Fleet');
 const mongoose = require('mongoose');
-const roles = ['rider', 'driver', 'operator', 'admin'];
+const HospitalAccount = require('../models/HospitalAccount');
+const roles = ['rider', 'driver', 'operator', 'admin', 'hospital'];
 const cleanPhone = (value) => typeof value === 'string' ? value.replace(/[\s()-]/g, '') : '';
 
 exports.requestOtp = async (req, res) => {
@@ -29,7 +30,10 @@ exports.verifyOtp = async (req, res) => {
     if (await AirOperator.exists({ companyName: companyName.trim() })) return res.status(409).json({ message: 'That company name is already in use. Choose another name.' });
   }
   let user = await User.findOne({ phone });
+  if (user?.suspended) return res.status(403).json({ message: 'This account is suspended. Please contact your administrator.' });
   if (user && user.role !== role) return res.status(409).json({ message: `This phone is registered as ${user.role}.` });
+  if (role === 'hospital' && !user) return res.status(403).json({ message: 'No hospital account found for this number. Please ask your administrator to create one.' });
+  if (role === 'hospital' && !await HospitalAccount.exists({ user: user._id, active: true })) return res.status(403).json({ message: 'No active hospital account is linked to this number. Please ask your administrator for help.' });
   const createdUser = !user;
   if (!user) user = await User.create({ phone, role, name: typeof name === 'string' ? name.trim().slice(0, 120) : '' });
   else if (typeof name === 'string' && name.trim() && !user.name) { user.name = name.trim().slice(0, 120); await user.save(); }
@@ -56,5 +60,6 @@ exports.verifyOtp = async (req, res) => {
       throw error;
     }
   }
+  user.lastLoginAt = new Date(); await user.save();
   res.json({ token: signToken(user), user });
 };

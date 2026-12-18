@@ -13,6 +13,9 @@ const journeyStageSchema = new mongoose.Schema({
 const bookingSchema = new mongoose.Schema({
   reference: { type: String, required: true, unique: true, default: () => `AC-${randomUUID().replace(/-/g, '').slice(0, 12).toUpperCase()}` },
   rider: { type: mongoose.Schema.Types.ObjectId, ref: 'User', index: true },
+  missionType: { type: String, trim: true, maxlength: 60 },
+  missionDetails: { type: mongoose.Schema.Types.Mixed, default: undefined },
+  needsOpsReview: { type: Boolean, default: false },
   duties: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Duty' }],
   overallStatus: { type: String, enum: ['scheduled', 'searching', 'driver assigned', 'picked up', 'in flight', 'arrived', 'completed', 'cancelled'], default: 'searching' },
   type: { type: String, enum: ['instant', 'scheduled'], default: 'instant', index: true },
@@ -32,6 +35,8 @@ const bookingSchema = new mongoose.Schema({
     emergencyLevel: { type: String, enum: ['critical', 'urgent', 'stable'], required: true },
     lat: { type: Number, required: true, min: -90, max: 90 },
     lng: { type: Number, required: true, min: -180, max: 180 },
+    pickupAddress: { type: String, trim: true, maxlength: 300 },
+    pickupNote: { type: String, trim: true, maxlength: 500 },
   },
   mode: { type: String, enum: ['ground', 'air'], required: true, default: 'air' },
   hospital: { type: mongoose.Schema.Types.ObjectId, ref: 'Hospital' },

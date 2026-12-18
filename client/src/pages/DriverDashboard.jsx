@@ -11,6 +11,7 @@ import IncomingDutyOverlay from '../components/dispatch/IncomingDutyOverlay'
 import { ContactControl, DutyStepper, NavigateLink, OnlinePill, StatusBadge, Toast } from '../components/dispatch/DispatchUi'
 import { dutyIdOf, formatMoney } from '../utils/dispatch'
 import useDispatchSocket from '../hooks/useDispatchSocket'
+import NotificationBell from '../components/NotificationBell'
 import useIncomingAudio from '../hooks/useIncomingAudio'
 import './dispatch.css'
 
@@ -33,6 +34,7 @@ export default function DriverDashboard() {
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [completed, setCompleted] = useState(null)
+  const [pickupUpdate, setPickupUpdate] = useState(null)
   const [onlineBusy, setOnlineBusy] = useState(false)
   const [wakeSupported, setWakeSupported] = useState(false)
   const wakeLock = useRef(null)
@@ -84,6 +86,7 @@ export default function DriverDashboard() {
   }, [flashToast])
   const onDutyUpdated = useCallback((event) => {
     const updated = event.duty || event
+    if (event.pickupChanged && updated.legIndex === 1) setPickupUpdate(event.locationChange || { new: updated.pickup, distanceMovedKm: 0 })
     const id = updated._id || updated.dutyId
     if (updated.assignedTo?.kind === 'driver' && String(updated.assignedTo.ref) === String(profile?._id)) setDuty((current) => current?._id === id || !current ? updated : current)
     if (updated.status && updated.status !== 'offered') {
@@ -152,7 +155,7 @@ export default function DriverDashboard() {
     }
     if (start && destination) fetchRoute()
     return () => { alive = false }
-  }, [duty?._id, duty?.status, location?.lat, location?.lng, profile?.location?.lat, profile?.location?.lng])
+  }, [duty?._id, duty?.status, duty?.pickup?.lat, duty?.pickup?.lng, location?.lat, location?.lng, profile?.location?.lat, profile?.location?.lng])
 
   const toggleOnline = async () => {
     unlock()
@@ -224,13 +227,13 @@ export default function DriverDashboard() {
   const routeTarget = duty?.status === 'patient_onboard' || duty?.status === 'in_transit' ? duty.drop : duty?.pickup
   const initials = profile?.user?.name?.split(/\s+/).map((word) => word[0]).slice(0, 2).join('') || 'DR'
   return <main className="dispatch-page driver-page">
-    <header className="dispatch-header"><a className="dispatch-logo" href="/"><span className="dispatch-logo-icon"><Cross size={18} /></span><b>AirCare</b><small>DRIVER</small></a><div className="dispatch-header-meta"><span className="dispatch-header-user"><i>{initials}</i><b>{profile?.user?.name || 'Driver'}</b></span><OnlinePill online={online} /></div></header>
+    <header className="dispatch-header"><a className="dispatch-logo" href="/"><span className="dispatch-logo-icon"><Cross size={18} /></span><b>AirCare</b><small>DRIVER</small></a><div className="dispatch-header-meta"><NotificationBell /><span className="dispatch-header-user"><i>{initials}</i><b>{profile?.user?.name || 'Driver'}</b></span><OnlinePill online={online} /></div></header>
     <div className="dispatch-layout driver-layout"><ErrorBoundary compact><section className="dispatch-panel driver-panel" aria-label="Driver controls">
       <div className="dispatch-panel-heading"><div><p className="dispatch-eyebrow">YOUR SHIFT</p><h1>Driver center</h1><p>{pending.length ? `${pending.length} live duty offer${pending.length === 1 ? '' : 's'} · ` : ''}Stay ready for nearby transfers.</p></div></div>
       <div className={`online-control ${online ? 'online' : ''}`}><div className="online-control-symbol">{online ? <Wifi size={21} /> : <WifiOff size={21} />}</div><div className="online-control-copy"><b>{online ? 'You’re available' : 'You’re offline'}</b><small>{online ? wakeSupported ? 'Dispatch alerts are on · screen stays awake' : 'Ready to receive nearby duties' : 'Go online to receive duty offers'}</small></div><button type="button" className={`online-switch ${online ? 'checked' : ''}`} role="switch" aria-checked={online} aria-label={online ? 'Go offline' : 'Go online'} onClick={toggleOnline} disabled={onlineBusy}><i /></button></div>
       <section className="dispatch-stats-grid" aria-label="Today's driver stats"><div><span><Radio size={15} /></span><b>{stats.accepted || 0}</b><small>Accepted</small></div><div><span><CheckCircle2 size={15} /></span><b>{stats.completed || 0}</b><small>Completed</small></div><div><span className="missed-stat"><Clock3 size={15} /></span><b>{stats.missed || 0}</b><small>Missed</small></div><div><span><HeartPulse size={15} /></span><b>{formatMoney(stats.earnings)}</b><small>Earned today</small></div></section>
       <section className="driver-vehicle-card"><div className="dispatch-section-title"><div><p className="dispatch-eyebrow">YOUR VEHICLE</p><h2>Ambulance details</h2></div><Truck size={19} /></div><div className="driver-vehicle-info"><div className="vehicle-symbol"><Truck size={23} /></div><div><b>{profile?.vehicleType || '—'} ambulance</b><small>{profile?.vehicleNumber || 'Vehicle number unavailable'}</small></div><span className="vehicle-rating">★ {Number(profile?.rating || 0).toFixed(1)}</span></div><div className="driver-vehicle-bottom"><span>License <b>{profile?.licenseNo || '—'}</b></span><span>Base city <b>{profile?.city || '—'}</b></span></div></section>
-      {duty ? <section className="active-duty-card"><div className="dispatch-section-title"><div><p className="dispatch-eyebrow">ACTIVE TRANSFER</p><h2>Duty in progress</h2></div><StatusBadge status={duty.status} /></div><DutyStepper duty={duty} labels={statusSteps} /><DemoEtaCard leg={duty} route={route} compact /><div className="active-duty-route"><div><MapPin size={15} /><span><small>PICKUP</small><b>{duty.pickup?.name}</b></span></div><div><MapPin size={15} /><span><small>DROP OFF</small><b>{duty.drop?.name}</b></span></div></div><div className="active-duty-actions"><NavigateLink point={routeTarget} /><button className="dispatch-primary-button" type="button" onClick={advanceDuty} disabled={busy}>{busy ? 'Updating…' : nextStatus[duty.status]?.[1] || 'Update duty'}<ArrowRight size={16} /></button></div><ContactControl phone={duty.booking?.patient?.phone || duty.patientInfo?.phone} /></section>
+      {duty ? <section className="active-duty-card">{pickupUpdate && <aside role="status" className="pickup-driver-banner"><b>Pickup location updated</b><span>{pickupUpdate.new?.address || pickupUpdate.new?.name} {pickupUpdate.new?.note ? ` -  ${pickupUpdate.new.note}` : ""}  -  {Number(pickupUpdate.distanceMovedKm || 0).toFixed(1)} km moved</span><NavigateLink point={{ lat: duty.pickup?.lat, lng: duty.pickup?.lng }} /><button type="button" onClick={() => setPickupUpdate(null)}>Acknowledge</button></aside>}<div className="dispatch-section-title"><div><p className="dispatch-eyebrow">ACTIVE TRANSFER</p><h2>Duty in progress</h2></div><StatusBadge status={duty.status} /></div><DutyStepper duty={duty} labels={statusSteps} /><DemoEtaCard leg={duty} route={route} compact /><div className="active-duty-route"><div><MapPin size={15} /><span><small>PICKUP</small><b>{duty.pickup?.name}</b></span></div><div><MapPin size={15} /><span><small>DROP OFF</small><b>{duty.drop?.name}</b></span></div></div><div className="active-duty-actions"><NavigateLink point={routeTarget} /><button className="dispatch-primary-button" type="button" onClick={advanceDuty} disabled={busy}>{busy ? 'Updating…' : nextStatus[duty.status]?.[1] || 'Update duty'}<ArrowRight size={16} /></button></div><ContactControl phone={duty.booking?.patient?.phone || duty.patientInfo?.phone} /></section>
         : <section className="driver-empty-duty"><span><MapPin size={21} /></span><div><b>{online ? 'Waiting for a nearby duty' : 'No active duty'}</b><small>{online ? 'Your availability and location are shared while online.' : 'Your next duty will appear here.'}</small></div><StatusBadge status={online ? 'available' : 'offline'} /></section>}
       {completed && <section className="completion-summary"><span><CheckCircle2 size={18} /></span><div><small>TRANSFER COMPLETE</small><b>{completed.pickup?.name} → {completed.drop?.name}</b><span>You earned {formatMoney(completed.fare)}</span></div><button type="button" aria-label="Dismiss summary" onClick={() => setCompleted(null)}>×</button></section>}
       <div className="dispatch-panel-footnote"><ShieldCheck size={14} /> Indicative fares and distances · {unlocked ? 'Incoming sound enabled' : 'Tap online to enable alerts'}</div>

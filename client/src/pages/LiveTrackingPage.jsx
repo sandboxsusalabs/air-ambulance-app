@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
-import { AlertTriangle, ArrowLeft, ArrowRight, Check, CheckCircle2, Clock3, Copy, Phone, RefreshCw, Star, X } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, ArrowRight, Check, CheckCircle2, Clock3, Copy, Phone, RefreshCw, Send, Star, X } from 'lucide-react'
 import api from '../services/api'
+import ConsentRecordLine from '../components/ConsentRecordLine'
 import { getGroundRoute } from '../services/journeyService'
 import { curvedFlightLine } from '../utils/geo'
 import useDispatchSocket from '../hooks/useDispatchSocket'
@@ -10,8 +11,22 @@ import DemoEtaCard from '../components/dispatch/DemoEtaCard'
 import ScheduledBookingCard from '../components/ScheduledBookingCard'
 import CompletionModal from '../components/CompletionModal'
 import { Toast } from '../components/dispatch/DispatchUi'
+import PickupChangeModal from '../components/PickupChangeModal'
+import PickupEtaCard from '../components/PickupEtaCard'
+import TrackingLinksPanel from '../components/TrackingLinksPanel'
+import NotificationBell from '../components/NotificationBell'
+import JourneyUpdates from '../components/JourneyUpdates'
 import './tracking.css'
 import './tracking-completion.css'
+import './referrals.css'
+import './feasibility.css'
+
+function ReferralConfirmation({ referral, message, setMessage, onSend, sending }) {
+  if (!referral) return null
+  const label = ({ sent: 'Pending', accepted: 'Accepted', declined: 'Declined', more_info_requested: 'More information requested', expired: 'Response overdue', cancelled: 'Cancelled' })[referral.status] || 'Pending'
+  const detail = referral.status === 'declined' ? `The hospital declined${referral.responseReason ? `: ${referral.responseReason}` : '.'} Your mission will continue.` : referral.status === 'expired' ? `The hospital has not responded within ${referral.responseTargetMinutes || 15} minutes. Your mission will continue; the dispatch team has been flagged.` : referral.responseReason || (referral.respondedAt ? `Updated ${new Date(referral.respondedAt).toLocaleString()}` : `Sent ${new Date(referral.createdAt).toLocaleString()}`)
+  return <aside className={`tracking-referral-confirmation ${referral.status}`} aria-live="polite"><div><small>HOSPITAL CONFIRMATION</small><b>{label}</b><span>{detail}</span>{referral.status === 'more_info_requested' && <form onSubmit={onSend}><input value={message} maxLength="2000" onChange={(event) => setMessage(event.target.value)} placeholder="Reply to the hospital" aria-label="Reply to the hospital" /><button type="submit" disabled={sending || !message.trim()}><Send size={14} />Send</button></form>}</div><time>{referral.respondedAt ? new Date(referral.respondedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : referral.createdAt ? new Date(referral.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}</time></aside>
+}
 
 const groundStatus = {
   pending: ['Finding ambulance', 0], offered: ['Finding ambulance', 0], unassigned: ['Ambulance unavailable', -1],
@@ -104,11 +119,17 @@ export default function LiveTrackingPage() {
   const location = useLocation()
   const navigate = useNavigate()
   const [booking, setBooking] = useState(null)
+  const [feasibilityMessage, setFeasibilityMessage] = useState('')
+  const [referralStatus, setReferralStatus] = useState(null)
+  const [referralMessage, setReferralMessage] = useState('')
+  const [sendingReferralMessage, setSendingReferralMessage] = useState(false)
   const [duties, setDuties] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [toast, setToast] = useState(null)
   const [cancelOpen, setCancelOpen] = useState(false)
+  const [pickupChangeOpen, setPickupChangeOpen] = useState(false)
+  const [pickupChangeStatus, setPickupChangeStatus] = useState('')
   const [cancelReason, setCancelReason] = useState('')
   const [busy, setBusy] = useState(false)
   const [retrying, setRetrying] = useState('')
@@ -133,6 +154,8 @@ export default function LiveTrackingPage() {
   const load = useCallback(async (initial = false) => {
     try {
       const { data } = await api.get(`/bookings/${bookingId}/tracking`)
+      try { const feasibility = await api.get(`/feasibility/rider/${bookingId}/status`); setFeasibilityMessage(feasibility.data.message || '') } catch { /* Feasibility messaging is optional for older bookings. */ }
+      try { const referralResponse = await api.get(`/referrals/booking/${bookingId}`); setReferralStatus(referralResponse.data.referral || null) } catch { /* Referral status is additive and optional for tracking. */ }
       setDispatchLeadMinutes(data.dispatchLeadMinutes || 60)
       setScheduleToolsEnabled(Boolean(data.scheduleToolsEnabled))
       if (previousBookingStatus.current === 'scheduled' && data.booking?.overallStatus !== 'scheduled') flashToast('Finding your ambulance now.', 'success')
@@ -165,11 +188,13 @@ export default function LiveTrackingPage() {
     setBooking((current) => ({ ...current, ...event?.booking }))
     load()
   }, [bookingId, booking?.overallStatus, flashToast, load])
+  const onReferralUpdated = useCallback((event) => { if (String(event?.bookingId) === String(bookingId)) load() }, [bookingId, load])
+  const onPickupRejected = useCallback((event) => { setPickupChangeStatus(`Pickup change rejected: ${event.reason || 'Please contact the operations team.'}`); flashToast('Pickup change rejected.', 'error') }, [flashToast])
   const onDriverLocation = useCallback((event) => {
     if (String(event.bookingId) !== String(bookingId)) return
     setDuties((current) => current.map((duty) => String(duty._id) === String(event.dutyId) ? { ...duty, driver: { ...duty.driver, location: event.location } } : duty))
   }, [bookingId])
-  const socketHandlers = useMemo(() => ({ 'duty:updated': onDutyUpdated, 'booking:updated': onBookingUpdated, 'driver:location': onDriverLocation }), [onDutyUpdated, onBookingUpdated, onDriverLocation])
+  const socketHandlers = useMemo(() => ({ 'duty:updated': onDutyUpdated, 'booking:updated': onBookingUpdated, 'driver:location': onDriverLocation, 'referral:updated': onReferralUpdated, 'pickup-change:rejected': onPickupRejected }), [onDutyUpdated, onBookingUpdated, onDriverLocation, onReferralUpdated, onPickupRejected])
   useDispatchSocket(socketHandlers)
 
   const journeyCompleted = String(booking?._id) === String(bookingId) && booking?.overallStatus === 'completed' && duties.length === 3 && duties.every((duty) => duty?.status === 'completed')
@@ -237,22 +262,25 @@ export default function LiveTrackingPage() {
     return () => { alive = false }
   }, [mapDuty?._id, mapDuty?.type, mapDuty?.status, mapDuty?.pickup?.lat, mapDuty?.pickup?.lng, mapDuty?.drop?.lat, mapDuty?.drop?.lng])
   const retry = async (dutyId) => { setRetrying(dutyId); try { await api.post(`/bookings/duties/${dutyId}/retry`); flashToast('Dispatch retry started.', 'success'); await load() } catch (requestError) { flashToast(requestError.response?.data?.message || 'Could not retry dispatch.', 'error') } finally { setRetrying('') } }
+  const replyToReferral = async (event) => { event.preventDefault(); if (!referralStatus?.id || !referralMessage.trim()) return; setSendingReferralMessage(true); try { await api.post(`/referrals/${referralStatus.id}/messages`, { text: referralMessage.trim() }); setReferralMessage(''); flashToast('Your message was sent to the hospital.', 'success'); await load() } catch (requestError) { flashToast(requestError.response?.data?.message || 'Could not send your message.', 'error') } finally { setSendingReferralMessage(false) } }
   const cancel = async (event) => { event.preventDefault(); setBusy(true); try { await api.post(`/bookings/${bookingId}/cancel`, { reason: cancelReason }); setCancelOpen(false); flashToast('Booking cancelled.', 'success'); await load() } catch (requestError) { flashToast(requestError.response?.data?.message || 'Could not cancel booking.', 'error') } finally { setBusy(false) } }
   const hospitalName = booking?.hospital?.name || booking?.hospitalSnapshot?.name || duties.find((duty) => duty?.legIndex === 3)?.drop?.name || 'the hospital'
   const completionDetails = { booking, duties, completedAt, stars: ratingStars, setStars: setRatingStars, comment: ratingComment, setComment: setRatingComment, onSaveRating: saveRating, ratingSaving, ratingSaved }
 
   return <main className="tracking-page">
-    <header className="tracking-header"><Link to="/my-bookings" className="tracking-back"><ArrowLeft size={17} /><span>My bookings</span></Link><Link to="/" className="tracking-brand"><span className="tracking-brand-mark">✚</span><b>AirAmbulance</b><small>LIVE TRACKING</small></Link><span className={`tracking-overall-chip status-${(booking?.overallStatus || 'searching').replaceAll(' ', '-')}`}>{booking?.overallStatus || 'searching'}</span></header>
-    <div className={`tracking-content${booking?.overallStatus === 'scheduled' ? ' tracking-content-scheduled' : ''}`}><section className="tracking-sheet">{booking?.overallStatus === 'scheduled' ? <><div className="tracking-booking-heading"><div><p>BOOKING {booking?.reference || ''}</p><h1>Pickup scheduled</h1><span>{booking?.hospital?.name || booking?.hospitalSnapshot?.name || 'Hospital destination'}</span></div></div><ScheduledBookingCard key={`${booking?._id}-${booking?.scheduledFor}`} booking={{ ...booking, duties }} leadMinutes={dispatchLeadMinutes} toolsEnabled={scheduleToolsEnabled} onChanged={() => load()} /><p className="scheduled-tracking-note">Your journey switches to live tracking when dispatch begins.</p></> : <>
+    <header className="tracking-header"><Link to="/my-bookings" className="tracking-back"><ArrowLeft size={17} /><span>My bookings</span></Link><Link to="/" className="tracking-brand"><span className="tracking-brand-mark">✚</span><b>AirAmbulance</b><small>LIVE TRACKING</small></Link><NotificationBell /><span className={`tracking-overall-chip status-${(booking?.overallStatus || 'searching').replaceAll(' ', '-')}`}>{booking?.overallStatus || 'searching'}</span>{booking?.missionType && <span className="mission-type-chip">{booking.missionType.replaceAll('_', ' ')}</span>}</header>
+    <div className={`tracking-content${booking?.overallStatus === 'scheduled' ? ' tracking-content-scheduled' : ''}`}><section className="tracking-sheet"><ReferralConfirmation referral={referralStatus} message={referralMessage} setMessage={setReferralMessage} onSend={replyToReferral} sending={sendingReferralMessage} />{feasibilityMessage && <p className="tracking-feasibility-neutral" role="status">{feasibilityMessage}</p>}{booking?.overallStatus === 'scheduled' ? <><div className="tracking-booking-heading"><div><p>BOOKING {booking?.reference || ''}</p><h1>Pickup scheduled</h1><span>{booking?.hospital?.name || booking?.hospitalSnapshot?.name || 'Hospital destination'}</span><ConsentRecordLine bookingId={booking?._id} /></div><button type="button" className="tracking-cancel-link" disabled={["patient_onboard", "in_transit", "completed", "cancelled"].includes(duties.find((duty) => duty.legIndex === 1)?.status)} onClick={() => setPickupChangeOpen(true)}>Change pickup</button></div><ScheduledBookingCard key={`${booking?._id}-${booking?.scheduledFor}`} booking={{ ...booking, duties }} leadMinutes={dispatchLeadMinutes} toolsEnabled={scheduleToolsEnabled} onChanged={() => load()} /><p className="scheduled-tracking-note">Your journey switches to live tracking when dispatch begins.</p></> : <>
+        <TrackingLinksPanel bookingId={bookingId} />
         {journeyCompleted && <div className="tracking-completed-banner" role="status"><span><CheckCircle2 size={22} /></span><div><b>Journey completed</b><small>The patient has reached {hospitalName} safely.</small></div><button type="button" onClick={() => setSummaryExpanded((expanded) => !expanded)}>{summaryExpanded ? 'Hide summary' : 'View summary'}</button></div>}
-        {journeyCompleted && summaryExpanded && <section className="tracking-completion-inline" aria-label="Completed journey summary"><div className="tracking-completion-inline-heading"><CheckCircle2 size={19} /><h2>Journey summary</h2></div><JourneySummaryDetails {...completionDetails} /></section>}<div className="tracking-booking-heading"><div><p>BOOKING {booking?.reference || ''}</p><h1>Live transfer status</h1><span>{booking?.hospital?.name || booking?.hospitalSnapshot?.name || 'Hospital destination'} · {booking?.patient?.name || 'Patient'}</span></div>{booking?.status !== 'cancelled' && booking?.overallStatus !== 'completed' && <button type="button" className="tracking-cancel-link" onClick={() => setCancelOpen(true)}><X size={15} />Cancel</button>}</div>
+        {journeyCompleted && summaryExpanded && <section className="tracking-completion-inline" aria-label="Completed journey summary"><div className="tracking-completion-inline-heading"><CheckCircle2 size={19} /><h2>Journey summary</h2></div><JourneySummaryDetails {...completionDetails} /></section>}<div className="tracking-booking-heading"><div><p>BOOKING {booking?.reference || ''}</p><h1>Live transfer status</h1><span>{booking?.hospital?.name || booking?.hospitalSnapshot?.name || 'Hospital destination'} · {booking?.patient?.name || 'Patient'}</span><ConsentRecordLine bookingId={booking?._id} /></div><div>{booking?.status !== 'cancelled' && booking?.overallStatus !== 'completed' && <><button type="button" className="tracking-cancel-link" disabled={["patient_onboard", "in_transit", "completed", "cancelled"].includes(duties.find((duty) => duty.legIndex === 1)?.status)} onClick={() => setPickupChangeOpen(true)}>Change pickup</button><button type="button" className="tracking-cancel-link" onClick={() => setCancelOpen(true)}><X size={15} />Cancel</button></>}</div></div>{pickupChangeStatus && <p role="status" className="pickup-change-status">{pickupChangeStatus}</p>}
       {error && <div className="tracking-error" role="alert">{error} <button type="button" onClick={() => load(true)}>Try again</button></div>}
       {loading && !booking ? <div className="tracking-loading"><span />Loading live booking…</div> : <>
         {!error && <div className="tracking-sync"><span className="tracking-live-dot" />Live updates on · refreshes every 10 seconds</div>}
-        <div className="tracking-legs">{duties.map((duty) => duty.type === 'air' ? <AirDutyCard key={duty._id} duty={duty} legIndex={duty.legIndex} booking={booking} onRetry={retry} retrying={retrying === duty._id} /> : <GroundDutyCard key={duty._id} duty={duty} legIndex={duty.legIndex} onRetry={retry} retrying={retrying === duty._id} />)}</div>
+        {!['patient_onboard', 'in_transit', 'completed', 'cancelled'].includes(duties.find((duty) => duty.legIndex === 1)?.status) && booking?.mode === 'air' && <PickupEtaCard payload={{ lat: booking.patient?.lat, lng: booking.patient?.lng, departureAirportCode: duties.find((duty) => duty.legIndex === 2)?.pickup?.name?.match(/\(([A-Z]{3})\)/)?.[1], aircraftId: booking.fleetId?._id || booking.fleetId, patientToAirportMinutes: booking.journeyStages?.[0]?.time }} />}<JourneyUpdates bookingId={bookingId} /><div className="tracking-legs">{duties.map((duty) => duty.type === 'air' ? <AirDutyCard key={duty._id} duty={duty} legIndex={duty.legIndex} booking={booking} onRetry={retry} retrying={retrying === duty._id} /> : <GroundDutyCard key={duty._id} duty={duty} legIndex={duty.legIndex} onRetry={retry} retrying={retrying === duty._id} />)}</div>
         {booking?.overallStatus === 'cancelled' && <p className="tracking-cancelled-note">This booking was cancelled{booking.cancellationReason ? `: ${booking.cancellationReason}` : '.'}</p>}
         <div className="tracking-footer"><span>Estimated transfer · {formatMoney(booking?.totalCost)}</span><a href="tel:108"><AlertTriangle size={14} />Emergency 108</a></div>
       </>}</>}</section>{booking?.overallStatus !== 'scheduled' && <section className="tracking-map" aria-label="Demo live transfer map"><DispatchMap duty={mapDuty} location={mapLocation} route={mapRoute} mode={mapDuty?.type || 'ground'} demoLeg={mapDuty} bottomPadding={290} /><div className="tracking-map-label"><span className="tracking-live-dot" />DEMO LIVE MAP</div>{mapDuty && <div className="demo-map-eta"><DemoEtaCard leg={mapDuty} duties={duties} route={mapRoute} /></div>}</section>}</div>
+    {pickupChangeOpen && <PickupChangeModal bookingId={bookingId} pickup={duties.find((duty) => duty.legIndex === 1)?.pickup} onClose={() => setPickupChangeOpen(false)} onSubmitted={(change) => { setPickupChangeStatus(change.status === 'pending_review' ? 'Waiting for approval' : 'Pickup updated'); load() }} />}
     {cancelOpen && <div className="tracking-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) setCancelOpen(false) }}><form className="tracking-cancel-modal" onSubmit={cancel}><button type="button" className="tracking-modal-close" aria-label="Close" onClick={() => setCancelOpen(false)}><X size={18} /></button><span className="tracking-modal-icon"><AlertTriangle size={21} /></span><p>BOOKING CANCELLATION</p><h2>Cancel this transfer?</h2><span>Your dispatch team will be notified. Please tell us why you’re cancelling.</span><label>Reason<textarea required minLength={3} maxLength={500} rows={3} value={cancelReason} onChange={(event) => setCancelReason(event.target.value)} placeholder="Add a brief reason" /></label><div><button type="button" onClick={() => setCancelOpen(false)} disabled={busy}>Keep booking</button><button type="submit" disabled={busy || cancelReason.trim().length < 3}>{busy ? 'Cancelling…' : 'Confirm cancellation'}</button></div></form></div>}
     {journeyCompleted && completionModalOpen && <CompletionModal title="Journey completed" description={`The patient has reached ${hospitalName} safely.`} label="Journey completion" onClose={closeCompletion} actions={<><button className="completion-action" type="button" onClick={closeCompletion} data-modal-initial>Done</button><button className="completion-action" type="button" onClick={viewSummary}>View summary</button><button className="completion-action primary" type="button" onClick={() => navigate('/', { replace: true })}>Book another journey</button></>}><JourneySummaryDetails {...completionDetails} /></CompletionModal>}
     <Toast message={toast?.message} type={toast?.type} onClose={() => setToast(null)} />
